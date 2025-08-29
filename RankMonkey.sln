@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.11.35303.130
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RankMonkey", "RankMonkey\RankMonkey.csproj", "{62ECF19F-3F93-4CCD-A43C-CAC85BD21098}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RankMonkey.Shared", "RankMonkey.Shared\RankMonkey.Shared.csproj", "{47AEBF5B-7786-42B1-8D0E-7A22FA472F4C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{62ECF19F-3F93-4CCD-A43C-CAC85BD21098}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{62ECF19F-3F93-4CCD-A43C-CAC85BD21098}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{62ECF19F-3F93-4CCD-A43C-CAC85BD21098}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{62ECF19F-3F93-4CCD-A43C-CAC85BD21098}.Release|Any CPU.Build.0 = Release|Any CPU
+		{47AEBF5B-7786-42B1-8D0E-7A22FA472F4C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{47AEBF5B-7786-42B1-8D0E-7A22FA472F4C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{47AEBF5B-7786-42B1-8D0E-7A22FA472F4C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{47AEBF5B-7786-42B1-8D0E-7A22FA472F4C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
