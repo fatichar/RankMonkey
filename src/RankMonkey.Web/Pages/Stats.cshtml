@@ -1,0 +1,40 @@
+@page "/stats"
+@model StatsModel
+@{
+    ViewData["Title"] = "Stats";
+}
+
+<h1>Stats</h1>
+<p class="muted">Opens count distinct devices. "Via participants" are answers that arrived through a link shared by someone other than the board's creator.</p>
+
+<div class="scroll">
+    <table class="rows stats">
+        <thead>
+            <tr>
+                <th>Board</th>
+                <th>Opens</th>
+                <th>Answers</th>
+                <th>Completion</th>
+                <th>Signed in</th>
+                <th>Sharers</th>
+                <th>Via participants</th>
+                <th>Returned</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td class="who"><a href="/b/@r.Slug">@r.Name</a></td>
+                    <td>@r.Opens</td>
+                    <td>@r.Entries</td>
+                    <td>@(r.Opens == 0 ? "–" : $"{100.0 * r.Entries / r.Opens:0}%")</td>
+                    <td>@r.SignedIn</td>
+                    <td>@r.Sharers</td>
+                    <td>@r.ViaParticipants</td>
+                    <td>@r.Returned</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

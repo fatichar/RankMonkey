@@ -1,0 +1,35 @@
+@page
+@model IndexModel
+
+<section class="hero">
+    <h1>Where do you stand in your group?</h1>
+    <p>Pick a number worth comparing, share one link, and everyone sees their rank in 30 seconds. No account needed.</p>
+    <a class="btn primary" href="/new">Start a board</a>
+</section>
+
+@if (Model.Boards.Count > 0)
+{
+    <section>
+        <h2>Your boards</h2>
+        <ul class="cards">
+            @foreach (var b in Model.Boards)
+            {
+                <li>
+                    <a href="/b/@b.Slug">
+                        <strong>@b.Name</strong>
+                        <span class="muted">@b.Entries in@(b.IsOwner ? " · you started this" : "")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<section class="how">
+    <h2>How it works</h2>
+    <ol>
+        <li><strong>Start a board.</strong> Choose up to three numbers, like push-ups in one go or years vegan.</li>
+        <li><strong>Add yours and share the link.</strong> Drop it in your group chat.</li>
+        <li><strong>Everyone sees their rank.</strong> It updates as more people join.</li>
+    </ol>
+</section>

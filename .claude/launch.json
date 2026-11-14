@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rankmonkey",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/RankMonkey.Web", "--launch-profile", "http"],
+      "port": 5198
+    }
+  ]
+}

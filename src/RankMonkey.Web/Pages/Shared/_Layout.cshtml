@@ -1,0 +1,48 @@
+@inject Visitor Visitor
+@inject AuthFlags Auth
+@{
+    var title = ViewData["Title"] as string;
+    var ogTitle = ViewData["OgTitle"] as string ?? title ?? "RankMonkey";
+    var ogDescription = ViewData["OgDescription"] as string ?? "See where you stand in your group. Takes 30 seconds, no account needed.";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>@(title is null ? "RankMonkey" : $"{title} · RankMonkey")</title>
+    <meta property="og:site_name" content="RankMonkey" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="@ogTitle" />
+    <meta property="og:description" content="@ogDescription" />
+    <meta name="description" content="@ogDescription" />
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="top">
+        <a class="brand" href="/"><span aria-hidden="true">🐒</span> RankMonkey</a>
+        <nav>
+            @if (Visitor.IsSignedIn)
+            {
+                <form method="post" action="/?handler=SignOut" class="inline">
+                    @Html.AntiForgeryToken()
+                    <button class="link" type="submit">Sign out</button>
+                </form>
+            }
+            else if (Auth.GoogleEnabled)
+            {
+                <a href="/signin?returnUrl=@Uri.EscapeDataString(returnUrl)">Sign in</a>
+            }
+        </nav>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    <footer>
+        <a href="/privacy">What we store</a>
+    </footer>
+    <script src="~/site.js" asp-append-version="true"></script>
+</body>
+</html>

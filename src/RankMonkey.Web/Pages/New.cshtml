@@ -1,0 +1,78 @@
+@page "/new"
+@model NewModel
+@{
+    ViewData["Title"] = "Start a board";
+}
+
+<h1>@(Model.Source is null ? "Start a board" : "Use this board again")</h1>
+
+@if (Model.Error is not null)
+{
+    <p class="error" role="alert">@Model.Error</p>
+}
+
+<form method="post" class="stack">
+    <input type="hidden" asp-for="From" />
+
+    <label class="field">
+        <span>Name your board</span>
+        <input asp-for="Name" maxlength="80" required placeholder="e.g. Pune Vegans push-up board" autocomplete="off" />
+        <small>Say who it's for. People see this before they join.</small>
+    </label>
+
+    @if (Model.Source is not null)
+    {
+        <div class="note">
+            <p>Same questions as <strong>@Model.Source.Name</strong>:</p>
+            <ul>
+                @foreach (var m in Model.Source.Metrics.OrderBy(m => m.Position))
+                {
+                    <li>@m.Name</li>
+                }
+            </ul>
+            <p class="muted">This starts a fresh board with its own link. The old one stays as it is.</p>
+        </div>
+    }
+    else
+    {
+        <fieldset class="picker" data-max="@MetricLibrary.MaxMetricsPerBoard">
+            <legend>What should people compare? <small>Pick up to @MetricLibrary.MaxMetricsPerBoard. One is usually best.</small></legend>
+            @foreach (var group in MetricLibrary.All.GroupBy(m => m.Category))
+            {
+                <h3>@group.Key</h3>
+                <div class="chips">
+                    @foreach (var m in group)
+                    {
+                        <label class="chip">
+                            <input type="checkbox" name="Keys" value="@m.Key" checked="@Model.Keys.Contains(m.Key)" />
+                            <span>@m.Name</span>
+                        </label>
+                    }
+                </div>
+            }
+        </fieldset>
+
+        <details class="custom" open="@(!string.IsNullOrWhiteSpace(Model.CustomName))">
+            <summary>Or add your own number</summary>
+            <label class="field">
+                <span>What are you asking?</span>
+                <input asp-for="CustomName" maxlength="60" placeholder="e.g. Books read this year" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span>Unit (optional)</span>
+                <input asp-for="CustomUnit" maxlength="16" placeholder="e.g. books" autocomplete="off" />
+            </label>
+            <label class="field">
+                <span>Which way is better?</span>
+                <select asp-for="CustomDirection">
+                    <option value="@Direction.HigherIsBetter">Higher is better</option>
+                    <option value="@Direction.LowerIsBetter">Lower is better</option>
+                    <option value="@Direction.Neutral">Neither, just compare</option>
+                </select>
+            </label>
+        </details>
+    }
+
+    <button class="btn primary" type="submit">Create board</button>
+    <p class="muted">Next you'll add your own answer, then get a link to share.</p>
+</form>

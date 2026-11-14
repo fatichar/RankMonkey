@@ -1,0 +1,178 @@
+@page "/b/{slug}"
+@model BoardModel
+@inject Visitor Visitor
+@inject AuthFlags Auth
+@{
+    var count = Model.Board.Entries.Count;
+    var self = $"/b/{Model.Board.Slug}";
+}
+
+@if (Model.ShowForm)
+{
+    <section class="join">
+        <p class="eyebrow">
+            @if (Model.Mine is not null) { <text>Update your answer</text> }
+            else if (count == 0) { <text>Be the first in</text> }
+            else { <text>@count in. Where are you?</text> }
+        </p>
+        <h1>@Model.Board.Name</h1>
+
+        @if (Model.Error is not null)
+        {
+            <p class="error" role="alert">@Model.Error</p>
+        }
+        @if (Model.NeedsConfirm)
+        {
+            <p class="note" role="alert">That's an exceptional number. If it's right, submit again to confirm.</p>
+        }
+
+        <form method="post" action="@self?handler=Join" class="stack">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Via" value="@Model.Via" />
+            @if (Model.NeedsConfirm)
+            {
+                <input type="hidden" name="confirm" value="1" />
+            }
+
+            @foreach (var m in Model.Metrics)
+            {
+                <label class="field">
+                    <span>@m.Question</span>
+                    <input name="v@(m.Id)" value="@Model.Inputs.GetValueOrDefault(m.Id)" required autocomplete="off"
+                           inputmode="@(m.Kind == ValueKind.Duration ? "text" : m.Kind == ValueKind.Whole ? "numeric" : "decimal")"
+                           placeholder="@ValueFormat.InputHint(m.Kind, m.Unit)" />
+                    @if (Model.Prefilled.Contains(m.Id))
+                    {
+                        <small>From your last board. Still right?</small>
+                    }
+                    else if (m.Kind == ValueKind.Duration)
+                    {
+                        <small>Minutes and seconds, like 2:30. A plain number counts as minutes.</small>
+                    }
+                </label>
+            }
+
+            <label class="field">
+                <span>Your name on this board</span>
+                <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="nickname" placeholder="A nickname is fine" />
+            </label>
+
+            <p class="muted">
+                Submitting adds your answer to this board under that name. Anyone with the link can see it.
+                No account needed, and you can remove it any time.
+            </p>
+
+            <button class="btn primary" type="submit">
+                @(Model.NeedsConfirm ? "Yes, that's right" : Model.Mine is null ? "See where I stand" : "Save")
+            </button>
+            @if (Model.Mine is not null)
+            {
+                <a class="btn" href="@self">Cancel</a>
+            }
+        </form>
+    </section>
+}
+else
+{
+    <section class="result">
+        <p class="eyebrow">@Model.Board.Name</p>
+
+        @foreach (var v in Model.Views)
+        {
+            <article class="metric">
+                @if (Model.Views.Count > 1)
+                {
+                    <h2 class="metric-name">@v.Metric.Name</h2>
+                }
+                @if (v.Headline is not null)
+                {
+                    <h1 class="headline">@v.Headline</h1>
+                    @if (v.Detail is not null)
+                    {
+                        <p class="detail">@v.Detail</p>
+                    }
+                }
+
+                <table class="rows">
+                    <caption class="sr-only">@v.Metric.Name</caption>
+                    <tbody>
+                        @foreach (var r in v.Rows)
+                        {
+                            <tr class="@(r.IsMe ? "me" : null)">
+                                <td class="rank">@(v.Metric.Direction == Direction.Neutral ? "" : r.Rank.ToString())</td>
+                                <td class="who">@r.Nickname@(r.IsMe ? " (you)" : "")</td>
+                                <td class="val">@r.Value</td>
+                                @if (Model.IsOwner)
+                                {
+                                    <td class="act">
+                                        @if (!r.IsMe)
+                                        {
+                                            <form method="post" action="@self?handler=Remove" class="inline" data-confirm="Remove @r.Nickname from this board?">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="entryId" value="@r.EntryId" />
+                                                <button class="link" type="submit" aria-label="Remove @r.Nickname">Remove</button>
+                                            </form>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </article>
+        }
+
+        @if (count < BoardModel.InterestingAt)
+        {
+            <p class="note">
+                @(count == 1 ? "You're the only one here so far." : $"Only {count} in so far.")
+                This gets interesting around @BoardModel.InterestingAt. Share the link to find out where you really stand.
+            </p>
+        }
+        <p class="muted small">Self-reported, among the @count @(count == 1 ? "person who's" : "people who've") joined this board.</p>
+    </section>
+
+    <section class="share" data-slug="@Model.Board.Slug" data-url="@Model.ShareUrl"
+             data-text="@Model.ShareText" data-text-rank="@Model.ShareTextWithRank">
+        <h2>Bring your group in</h2>
+        @if (Model.ShareTextWithRank is not null)
+        {
+            <label class="check">
+                <input type="checkbox" id="share-rank" />
+                <span>Include my rank in the message</span>
+            </label>
+        }
+        <p class="preview" id="share-preview">@Model.ShareText</p>
+        <div class="buttons">
+            <a class="btn primary" id="share-wa" target="_blank" rel="noopener"
+               href="https://wa.me/?text=@Uri.EscapeDataString(Model.ShareText + " " + Model.ShareUrl)">Share on WhatsApp</a>
+            <button class="btn" id="share-copy" type="button">Copy link</button>
+            <button class="btn" id="share-native" type="button" hidden>More…</button>
+        </div>
+    </section>
+
+    @if (!Visitor.IsSignedIn && Auth.GoogleEnabled)
+    {
+        <section class="keep">
+            <h2>Keep this result</h2>
+            <p>Sign in to find your boards on any device and update your answers later. It doesn't change who can see them.</p>
+            <a class="btn" href="/signin?returnUrl=@Uri.EscapeDataString(self)">Continue with Google</a>
+        </section>
+    }
+
+    <section class="manage">
+        <a class="btn" href="@self?edit=true">Update my answer</a>
+        <a class="btn" href="/new?from=@Model.Board.Slug">Use this board with another group</a>
+        <form method="post" action="@self?handler=Leave" class="inline" data-confirm="Remove your answer from this board?">
+            @Html.AntiForgeryToken()
+            <button class="link danger" type="submit">Remove my answer</button>
+        </form>
+        @if (Model.IsOwner)
+        {
+            <form method="post" action="@self?handler=DeleteBoard" class="inline" data-confirm="Delete this board and everyone's answers? This can't be undone.">
+                @Html.AntiForgeryToken()
+                <button class="link danger" type="submit">Delete board</button>
+            </form>
+        }
+    </section>
+}
