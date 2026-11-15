@@ -56,10 +56,23 @@ public class RankingTests
     }
 
     [Fact]
+    public void Beaten_count_excludes_ties_and_respects_direction()
+    {
+        var higher = Ranking.Rank(Values(50, 40, 40, 30), Direction.HigherIsBetter);
+        Assert.Equal(3, higher[1].BeatenCount);
+        Assert.Equal(1, higher[2].BeatenCount);
+        Assert.Equal(0, higher[4].BeatenCount);
+
+        var lower = Ranking.Rank(Values(1500, 1320, 1410), Direction.LowerIsBetter);
+        Assert.Equal(2, lower[2].BeatenCount);
+        Assert.Equal(0, lower[1].BeatenCount);
+    }
+
+    [Fact]
     public void A_single_entry_is_first_of_one()
     {
         var s = Ranking.Rank(Values(7), Direction.HigherIsBetter)[1];
-        Assert.Equal((1, 1, 0, 0), (s.Rank, s.Total, s.TiedWith, s.LowerCount));
+        Assert.Equal((1, 1, 0, 0, 0), (s.Rank, s.Total, s.TiedWith, s.LowerCount, s.BeatenCount));
         Assert.Null(s.NextEntryId);
     }
 

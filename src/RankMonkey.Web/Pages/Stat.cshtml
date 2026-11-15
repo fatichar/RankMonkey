@@ -1,0 +1,221 @@
+@page "/g/{slug}/s/{id:int}"
+@model StatModel
+@inject Visitor Visitor
+@inject AuthFlags Auth
+@{
+    var self = $"/g/{Model.Group.Slug}/s/{Model.Stat.Id}";
+    var stat = Model.Stat;
+}
+
+<a class="crumb" href="/g/@Model.Group.Slug">@Model.Group.Name</a>
+
+@if (Model.ShowForm)
+{
+    <section class="join">
+        <p class="eyebrow">@stat.Category</p>
+        <h1 class="display">@stat.Name</h1>
+        <p class="lede">
+            @if (Model.First) { <text>Add yours first, then share the link.</text> }
+            else if (Model.MyAnswer is not null) { <text>Update your answer.</text> }
+            else { <text>@stat.Question</text> }
+        </p>
+
+        @if (Model.Error is not null)
+        {
+            <p class="alert" role="alert">@Model.Error</p>
+        }
+        @if (Model.NeedsConfirm)
+        {
+            <p class="alert hot" role="alert">That's an exceptional number. If it's right, tap the button again.</p>
+        }
+
+        <form method="post" action="@self?handler=Answer" class="stack">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Via" value="@Model.Via" />
+            @if (Model.NeedsConfirm)
+            {
+                <input type="hidden" name="confirm" value="1" />
+            }
+
+            <label class="field">
+                <span>@(Model.MyAnswer is null ? "Your answer" : stat.Question)</span>
+                <div class="big-input">
+                    <input name="value" value="@Model.Input" required autocomplete="off" autofocus="@(Model.Input.Length == 0)"
+                           inputmode="@(stat.Kind == ValueKind.Duration ? "text" : stat.Kind == ValueKind.Whole ? "numeric" : "decimal")"
+                           placeholder="@(stat.Kind == ValueKind.Duration ? "2:30" : "0")" />
+                    <span class="unit">@(stat.Kind == ValueKind.Duration ? "min:sec" : stat.Unit)</span>
+                </div>
+                @if (Model.Prefilled)
+                {
+                    <small class="accent">From your other group. Still right?</small>
+                }
+                else if (stat.Kind == ValueKind.Duration)
+                {
+                    <small>Minutes and seconds. A plain number counts as minutes.</small>
+                }
+            </label>
+
+            @if (Model.Me is null)
+            {
+                <label class="field">
+                    <span>Your name in @Model.Group.Name</span>
+                    <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="nickname" placeholder="A nickname is fine" />
+                </label>
+                <p class="muted small">Anyone with the link sees your answer under this name. No account needed, and you can remove it any time.</p>
+            }
+            else
+            {
+                <p class="muted small">Answering as <strong>@Model.Me.Nickname</strong>. Anyone with the link sees your answer.</p>
+            }
+
+            <button class="btn primary wide" type="submit">
+                @(Model.NeedsConfirm ? "Yes, that's right" : Model.MyAnswer is null ? "See where I stand" : "Save")
+            </button>
+            @if (Model.MyAnswer is not null)
+            {
+                <a class="btn ghost wide" href="@self">Cancel</a>
+            }
+        </form>
+    </section>
+}
+else
+{
+    var r = Model.Result;
+    var mine = r.Mine!;
+    var rival = r.Rival;
+    var neutral = stat.Direction == Direction.Neutral;
+
+    <section class="result">
+        <p class="eyebrow">@stat.Name</p>
+
+        @if (!neutral)
+        {
+            const double c = 326.73;
+            var offset = c * (1 - r.BeatenShare);
+            string headline, sub;
+            if (mine.Total == 1) { headline = "You're first in"; sub = "Share it and see who can beat you."; }
+            else if (mine.BeatenCount == mine.Total - 1) { headline = "Top of the group"; sub = $"Ahead of all {mine.Total - 1} others."; }
+            else if (mine.BeatenCount == 0) { headline = "You're on the board"; sub = "Your next target is below."; }
+            else { headline = $"You beat {mine.BeatenCount}"; sub = r.BeatenShare >= 0.75 ? "Top quarter of the group." : r.BeatenShare >= 0.5 ? "Top half of the group." : $"Ahead of {mine.BeatenCount} of {mine.Total - 1} others."; }
+            if (mine.TiedWith > 0) sub = $"Tied with {mine.TiedWith} other{(mine.TiedWith == 1 ? "" : "s")}. " + sub;
+
+            <div class="hero-rank">
+                <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="@(mine.TiedWith > 0 ? "Tied " : "")@ValueFormat.Ordinal(mine.Rank) of @mine.Total">
+                    <circle cx="60" cy="60" r="52" class="ring-track" />
+                    <circle cx="60" cy="60" r="52" class="ring-fill" style="stroke-dashoffset:@offset.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)" transform="rotate(-90 60 60)" />
+                    <text x="60" y="64" class="ring-rank">@ValueFormat.Ordinal(mine.Rank)</text>
+                    <text x="60" y="84" class="ring-of">of @mine.Total</text>
+                </svg>
+                <div>
+                    <h1 class="display">@headline</h1>
+                    <p class="muted">@sub</p>
+                </div>
+            </div>
+
+            @if (rival is not null)
+            {
+                <div class="card rival">
+                    <span class="avatar a@(Avatar.Hue(rival.Nickname))" aria-hidden="true">@Avatar.Initials(rival.Nickname)</span>
+                    <div>
+                        <strong>@ValueFormat.Gap(mine.GapToNext!.Value, stat.Kind, stat.Unit) behind @rival.Nickname</strong>
+                        <div class="muted small">Beat @rival.Value to move up to @ValueFormat.Ordinal(rival.Rank).</div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            var min = r.Rows.Min(x => x.RawValue);
+            var max = r.Rows.Max(x => x.RawValue);
+            double Pos(double v) => max == min ? 50 : 4 + 92 * (v - min) / (max - min);
+            <h1 class="display">@ValueFormat.Display(mine.Value, stat.Kind, stat.Unit)</h1>
+            <p class="muted">
+                @(mine.Total == 1 ? "You're the first one in."
+                    : mine.LowerCount == 0 && mine.TiedWith == 0 ? $"The lowest of {mine.Total}."
+                    : mine.LowerCount == mine.Total - 1 ? $"The highest of {mine.Total}."
+                    : $"Higher than {mine.LowerCount} of the other {mine.Total - 1}.")
+                @(mine.TiedWith > 0 ? $" Same as {mine.TiedWith} other{(mine.TiedWith == 1 ? "" : "s")}." : "")
+            </p>
+            <div class="spread" role="img" aria-label="Where your answer sits among everyone's">
+                @foreach (var row in r.Rows.Where(x => !x.IsMe))
+                {
+                    <span class="dot" style="left:@Pos(row.RawValue).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                }
+                <span class="dot me" style="left:@Pos(mine.Value).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+            </div>
+            <div class="spread-scale muted small"><span>@ValueFormat.Display(min, stat.Kind, stat.Unit)</span><span>@ValueFormat.Display(max, stat.Kind, stat.Unit)</span></div>
+        }
+
+        <ol class="board" aria-label="Everyone's answers">
+            @foreach (var row in r.Rows)
+            {
+                <li class="@(row.IsMe ? "me" : null)">
+                    <span class="pos">@(neutral ? "" : row.Rank.ToString())</span>
+                    <span class="avatar a@(Avatar.Hue(row.Nickname))" aria-hidden="true">@Avatar.Initials(row.Nickname)</span>
+                    <span class="who">@(row.IsMe ? "You" : row.Nickname)</span>
+                    <span class="val">@row.Value</span>
+                </li>
+            }
+        </ol>
+
+        @if (r.Answered < 5)
+        {
+            <p class="alert">This gets interesting around 5 people. Share the link to find out where you really stand.</p>
+        }
+        <p class="muted small">Self-reported by @r.Answered of @Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") in @Model.Group.Name.</p>
+    </section>
+
+    <section class="card share" data-slug="@Model.Group.Slug" data-stat="@stat.Id" data-url="@Model.ShareUrl"
+             data-text="@Model.ShareText" data-text-rank="@Model.ShareTextWithRank">
+        <h2>Challenge the group</h2>
+        @if (Model.ShareTextWithRank is not null)
+        {
+            <label class="check">
+                <input type="checkbox" class="share-rank" />
+                <span>Include my rank</span>
+            </label>
+        }
+        <p class="preview">@Model.ShareText</p>
+        <div class="buttons">
+            <a class="btn primary share-wa" target="_blank" rel="noopener"
+               href="https://wa.me/?text=@Uri.EscapeDataString(Model.ShareText + " " + Model.ShareUrl)">Share on WhatsApp</a>
+            <button class="btn ghost share-copy" type="button">Copy link</button>
+            <button class="btn ghost share-native" type="button" hidden>More</button>
+        </div>
+    </section>
+
+    @if (Model.MoreStats.Count > 0)
+    {
+        <section>
+            <h2>More in @Model.Group.Name</h2>
+            <ul class="more">
+                @foreach (var o in Model.MoreStats.Take(6))
+                {
+                    <li>
+                        <a class="card tile-row" href="/g/@Model.Group.Slug/s/@o.Stat.Id">
+                            <span>@o.Stat.Name</span>
+                            <span class="hot small">@(o.Answered == 0 ? "Be first" : $"{o.Answered} in · add yours")</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (!Visitor.IsSignedIn && Auth.GoogleEnabled)
+    {
+        <section class="card keep">
+            <h2>Keep your numbers</h2>
+            <p class="muted">Sign in to see your groups on any device and update your answers later. It doesn't change who can see them.</p>
+            <a class="btn ghost" href="/signin?returnUrl=@Uri.EscapeDataString(self)">Continue with Google</a>
+        </section>
+    }
+
+    <section class="manage">
+        <a class="btn ghost" href="@self?edit=true">Update my answer</a>
+        <form method="post" action="@self?handler=RemoveAnswer" class="inline" data-confirm="Remove your answer to this stat?">
+            @Html.AntiForgeryToken()
+            <button class="link danger" type="submit">Remove my answer</button>
+        </form>
+    </section>
+}

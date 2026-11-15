@@ -2,22 +2,26 @@
 @model IndexModel
 
 <section class="hero">
-    <h1>Where do you stand in your group?</h1>
-    <p>Pick a number worth comparing, share one link, and everyone sees their rank in 30 seconds. No account needed.</p>
-    <a class="btn primary" href="/new">Start a board</a>
+    <p class="eyebrow">For your crew, club or community</p>
+    <h1 class="display xl">Where do you stand?</h1>
+    <p class="lede">Start a group, pick the stats worth comparing, and drop one link in the chat. Everyone sees their rank in 30 seconds. No account needed.</p>
+    <a class="btn primary wide" href="/new">Start a group</a>
 </section>
 
-@if (Model.Boards.Count > 0)
+@if (Model.Groups.Count > 0)
 {
     <section>
-        <h2>Your boards</h2>
-        <ul class="cards">
-            @foreach (var b in Model.Boards)
+        <h2>Your groups</h2>
+        <ul class="more">
+            @foreach (var g in Model.Groups)
             {
                 <li>
-                    <a href="/b/@b.Slug">
-                        <strong>@b.Name</strong>
-                        <span class="muted">@b.Entries in@(b.IsOwner ? " · you started this" : "")</span>
+                    <a class="card tile-row" href="/g/@g.Slug">
+                        <span class="group-line">
+                            <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(g.Name)</span>
+                            <strong>@g.Name</strong>
+                        </span>
+                        <span class="muted small">@g.Members in · @g.Stats stats@(g.IsOwner ? " · yours" : "")</span>
                     </a>
                 </li>
             }
@@ -27,9 +31,9 @@
 
 <section class="how">
     <h2>How it works</h2>
-    <ol>
-        <li><strong>Start a board.</strong> Choose up to three numbers, like push-ups in one go or years vegan.</li>
-        <li><strong>Add yours and share the link.</strong> Drop it in your group chat.</li>
-        <li><strong>Everyone sees their rank.</strong> It updates as more people join.</li>
+    <ol class="steps">
+        <li><span class="step-n">1</span><div><strong>Start a group.</strong> Pick a few stats, like longest plank or outreach events this year.</div></li>
+        <li><span class="step-n">2</span><div><strong>Add yours and share.</strong> One link in your group chat.</div></li>
+        <li><span class="step-n">3</span><div><strong>Everyone sees their rank.</strong> Add stats any time and the group comes back.</div></li>
     </ol>
 </section>

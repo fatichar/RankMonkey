@@ -3,66 +3,73 @@ using RankMonkey.Web.Domain;
 
 namespace RankMonkey.Web.Data;
 
-/// <summary>A named set of metrics shared with one audience. It has its own link and its own entries.</summary>
-public class Board
+/// <summary>A persistent set of people with one link. Stats are added to it over time.</summary>
+public class Group
 {
     public int Id { get; set; }
     public string Slug { get; set; } = "";
     public string Name { get; set; } = "";
     public string OwnerDeviceId { get; set; } = "";
     public string? OwnerUserId { get; set; }
-    /// <summary>The board this one was reused from, if any.</summary>
-    public int? SourceBoardId { get; set; }
     public DateTime CreatedAt { get; set; }
-    public List<BoardMetric> Metrics { get; set; } = [];
-    public List<Entry> Entries { get; set; } = [];
+    public List<Stat> Stats { get; set; } = [];
+    public List<Member> Members { get; set; } = [];
 }
 
-/// <summary>A metric as asked on one board. Copied from the library (or custom) so later library edits never change old boards.</summary>
-public class BoardMetric
+/// <summary>
+/// One number compared within one group, with its own ranking. Copied from the
+/// library (or custom) so later library edits never change existing stats.
+/// </summary>
+public class Stat
 {
     public int Id { get; set; }
-    public int BoardId { get; set; }
+    public int GroupId { get; set; }
     public int Position { get; set; }
     public string? LibraryKey { get; set; }
+    public string Category { get; set; } = "";
     public string Name { get; set; } = "";
     public string Question { get; set; } = "";
     public ValueKind Kind { get; set; }
     public string Unit { get; set; } = "";
     public Direction Direction { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Archived stats are hidden but keep their answers and history.</summary>
+    public DateTime? ArchivedAt { get; set; }
 }
 
-/// <summary>One person's answers on one board. Guests are tied to a device; signing in attaches the user.</summary>
-public class Entry
+/// <summary>A person in one group. Guests are tied to a device; signing in attaches the user.</summary>
+public class Member
 {
     public int Id { get; set; }
-    public int BoardId { get; set; }
+    public int GroupId { get; set; }
     public string DeviceId { get; set; } = "";
     public string? UserId { get; set; }
     public string Nickname { get; set; } = "";
-    /// <summary>Short code this person's share link carries, so we can see whose share brought whom.</summary>
+    /// <summary>Short code this person's share links carry, so we can see whose share brought whom.</summary>
     public string ShareCode { get; set; } = "";
-    /// <summary>The share code on the link this person arrived through, if any.</summary>
+    /// <summary>The share code on the link this person first arrived through, if any.</summary>
     public string? Via { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-    public List<EntryValue> Values { get; set; } = [];
+    public DateTime JoinedAt { get; set; }
+    public List<Answer> Answers { get; set; } = [];
 }
 
-public class EntryValue
+/// <summary>One member's current value for one stat.</summary>
+public class Answer
 {
     public int Id { get; set; }
-    public int EntryId { get; set; }
-    public int BoardMetricId { get; set; }
+    public int MemberId { get; set; }
+    public int StatId { get; set; }
     public double Value { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 /// <summary>Append-only record of every value submitted, kept so personal progress can be shown later.</summary>
 public class ValueHistory
 {
     public long Id { get; set; }
-    public int EntryId { get; set; }
-    public int BoardMetricId { get; set; }
+    public int MemberId { get; set; }
+    public int StatId { get; set; }
     public double Value { get; set; }
     public DateTime At { get; set; }
 }
@@ -76,12 +83,13 @@ public class User
     public DateTime CreatedAt { get; set; }
 }
 
-/// <summary>Product analytics: opens, entries, shares, sign-ins.</summary>
+/// <summary>Product analytics: opens, joins, answers, shares, sign-ins.</summary>
 public class Event
 {
     public long Id { get; set; }
     public string Name { get; set; } = "";
-    public int? BoardId { get; set; }
+    public int? GroupId { get; set; }
+    public int? StatId { get; set; }
     public string DeviceId { get; set; } = "";
     public string? Via { get; set; }
     public DateTime At { get; set; }
@@ -89,37 +97,44 @@ public class Event
 
 public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
-    public DbSet<Board> Boards => Set<Board>();
-    public DbSet<BoardMetric> BoardMetrics => Set<BoardMetric>();
-    public DbSet<Entry> Entries => Set<Entry>();
-    public DbSet<EntryValue> EntryValues => Set<EntryValue>();
+    public DbSet<Group> Groups => Set<Group>();
+    public DbSet<Stat> Stats => Set<Stat>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<ValueHistory> ValueHistory => Set<ValueHistory>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Event> Events => Set<Event>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.Entity<Board>(e =>
+        b.Entity<Group>(e =>
         {
             e.HasIndex(x => x.Slug).IsUnique();
             e.HasIndex(x => x.OwnerDeviceId);
             e.HasIndex(x => x.OwnerUserId);
-            e.Property(x => x.Name).HasMaxLength(80);
-            e.HasMany(x => x.Metrics).WithOne().HasForeignKey(x => x.BoardId).OnDelete(DeleteBehavior.Cascade);
-            e.HasMany(x => x.Entries).WithOne().HasForeignKey(x => x.BoardId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.HasMany(x => x.Stats).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Members).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        b.Entity<Entry>(e =>
+        b.Entity<Member>(e =>
         {
-            e.HasIndex(x => new { x.BoardId, x.DeviceId }).IsUnique();
-            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => new { x.GroupId, x.DeviceId }).IsUnique();
+            e.HasIndex(x => new { x.GroupId, x.UserId }).IsUnique().HasFilter("UserId IS NOT NULL");
             e.HasIndex(x => x.DeviceId);
+            e.HasIndex(x => x.UserId);
             e.Property(x => x.Nickname).HasMaxLength(24);
-            e.HasMany(x => x.Values).WithOne().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Answers).WithOne().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        b.Entity<EntryValue>().HasIndex(x => new { x.EntryId, x.BoardMetricId }).IsUnique();
-        b.Entity<ValueHistory>().HasIndex(x => x.EntryId);
-        b.Entity<Event>().HasIndex(x => new { x.BoardId, x.Name });
+        b.Entity<Answer>(e =>
+        {
+            e.HasIndex(x => new { x.MemberId, x.StatId }).IsUnique();
+            e.HasIndex(x => x.StatId);
+            e.HasOne<Stat>().WithMany().HasForeignKey(x => x.StatId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ValueHistory>().HasIndex(x => new { x.MemberId, x.StatId });
+        b.Entity<Event>().HasIndex(x => new { x.GroupId, x.Name });
     }
 }

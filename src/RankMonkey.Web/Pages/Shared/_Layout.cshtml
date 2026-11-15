@@ -7,23 +7,42 @@
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="night">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
     <title>@(title is null ? "RankMonkey" : $"{title} · RankMonkey")</title>
+    <script>
+        try { if (localStorage.getItem('rm-theme') === 'day') document.documentElement.dataset.theme = 'day'; } catch (e) {}
+    </script>
+    <meta name="theme-color" content="#0B0F14" />
     <meta property="og:site_name" content="RankMonkey" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="@ogTitle" />
     <meta property="og:description" content="@ogDescription" />
     <meta name="description" content="@ogDescription" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="RankMonkey" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
 </head>
-<body>
+<body data-signed-in="@(Visitor.IsSignedIn ? "1" : "0")">
     <header class="top">
-        <a class="brand" href="/"><span aria-hidden="true">🐒</span> RankMonkey</a>
+        <a class="brand" href="/">
+            <img src="/icons/icon.svg" alt="" width="28" height="28" />
+            <span>RankMonkey</span>
+        </a>
         <nav>
+            <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to day theme">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /><circle class="sun" cx="12" cy="12" r="4.5" /><path class="sun" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
+            </button>
             @if (Visitor.IsSignedIn)
             {
                 <form method="post" action="/?handler=SignOut" class="inline">
@@ -43,6 +62,19 @@
     <footer>
         <a href="/privacy">What we store</a>
     </footer>
+
+    <aside class="install" id="install" hidden aria-labelledby="install-title">
+        <img src="/icons/icon-192.png" alt="" width="48" height="48" />
+        <div class="install-text">
+            <strong id="install-title">Add RankMonkey to your home screen</strong>
+            <span class="muted small" id="install-body">Open your groups in one tap, like any other app.</span>
+        </div>
+        <div class="install-actions">
+            <button class="btn primary" id="install-yes" type="button">Install</button>
+            <button class="link small" id="install-no" type="button">Not now</button>
+        </div>
+    </aside>
+
     <script src="~/site.js" asp-append-version="true"></script>
 </body>
 </html>

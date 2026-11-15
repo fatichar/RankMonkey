@@ -17,7 +17,71 @@ namespace RankMonkey.Web.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("RankMonkey.Web.Data.Board", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Answer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StatId");
+
+                    b.HasIndex("MemberId", "StatId")
+                        .IsUnique();
+
+                    b.ToTable("Answers");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Event", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("StatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Via")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "Name");
+
+                    b.ToTable("Events");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Group", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -28,7 +92,7 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(80)
+                        .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OwnerDeviceId")
@@ -42,9 +106,6 @@ namespace RankMonkey.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("SourceBoardId")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerDeviceId");
@@ -54,19 +115,76 @@ namespace RankMonkey.Web.Data.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Boards");
+                    b.ToTable("Groups");
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.BoardMetric", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("BoardId")
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ShareCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Via")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GroupId", "DeviceId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupId", "UserId")
+                        .IsUnique()
+                        .HasFilter("UserId IS NOT NULL");
+
+                    b.ToTable("Members");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Stat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Direction")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GroupId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Kind")
@@ -92,108 +210,9 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BoardId");
+                    b.HasIndex("GroupId");
 
-                    b.ToTable("BoardMetrics");
-                });
-
-            modelBuilder.Entity("RankMonkey.Web.Data.Entry", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("BoardId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("DeviceId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Nickname")
-                        .IsRequired()
-                        .HasMaxLength(24)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ShareCode")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("UserId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Via")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DeviceId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("BoardId", "DeviceId")
-                        .IsUnique();
-
-                    b.ToTable("Entries");
-                });
-
-            modelBuilder.Entity("RankMonkey.Web.Data.EntryValue", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("BoardMetricId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("EntryId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<double>("Value")
-                        .HasColumnType("REAL");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("EntryId", "BoardMetricId")
-                        .IsUnique();
-
-                    b.ToTable("EntryValues");
-                });
-
-            modelBuilder.Entity("RankMonkey.Web.Data.Event", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("At")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("BoardId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("DeviceId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Via")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("BoardId", "Name");
-
-                    b.ToTable("Events");
+                    b.ToTable("Stats");
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.User", b =>
@@ -224,10 +243,10 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<DateTime>("At")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("BoardMetricId")
+                    b.Property<int>("MemberId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("EntryId")
+                    b.Property<int>("StatId")
                         .HasColumnType("INTEGER");
 
                     b.Property<double>("Value")
@@ -235,48 +254,54 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EntryId");
+                    b.HasIndex("MemberId", "StatId");
 
                     b.ToTable("ValueHistory");
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.BoardMetric", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Answer", b =>
                 {
-                    b.HasOne("RankMonkey.Web.Data.Board", null)
-                        .WithMany("Metrics")
-                        .HasForeignKey("BoardId")
+                    b.HasOne("RankMonkey.Web.Data.Member", null)
+                        .WithMany("Answers")
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RankMonkey.Web.Data.Stat", null)
+                        .WithMany()
+                        .HasForeignKey("StatId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.Entry", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>
                 {
-                    b.HasOne("RankMonkey.Web.Data.Board", null)
-                        .WithMany("Entries")
-                        .HasForeignKey("BoardId")
+                    b.HasOne("RankMonkey.Web.Data.Group", null)
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.EntryValue", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Stat", b =>
                 {
-                    b.HasOne("RankMonkey.Web.Data.Entry", null)
-                        .WithMany("Values")
-                        .HasForeignKey("EntryId")
+                    b.HasOne("RankMonkey.Web.Data.Group", null)
+                        .WithMany("Stats")
+                        .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.Board", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Group", b =>
                 {
-                    b.Navigation("Entries");
+                    b.Navigation("Members");
 
-                    b.Navigation("Metrics");
+                    b.Navigation("Stats");
                 });
 
-            modelBuilder.Entity("RankMonkey.Web.Data.Entry", b =>
+            modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>
                 {
-                    b.Navigation("Values");
+                    b.Navigation("Answers");
                 });
 #pragma warning restore 612, 618
         }

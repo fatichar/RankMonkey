@@ -1,0 +1,230 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using RankMonkey.Web.Data;
+using RankMonkey.Web.Domain;
+using RankMonkey.Web.Services;
+
+namespace RankMonkey.Web.Pages;
+
+/// <summary>One stat in one group: answer it, then see where you stand.</summary>
+public class StatModel(AppDb db, Visitor visitor) : PageModel
+{
+    public record OtherStat(Stat Stat, int Answered);
+
+    [BindProperty(SupportsGet = true)] public string? Via { get; set; }
+    [BindProperty(SupportsGet = true)] public bool Edit { get; set; }
+    /// <summary>Set right after the creator makes the group.</summary>
+    [BindProperty(SupportsGet = true)] public bool First { get; set; }
+
+    public Group Group { get; private set; } = null!;
+    public Stat Stat { get; private set; } = null!;
+    public List<Member> Members { get; private set; } = [];
+    public Member? Me { get; private set; }
+    public Answer? MyAnswer { get; private set; }
+    public bool IsAdmin { get; private set; }
+
+    public bool ShowForm { get; private set; }
+    public bool NeedsConfirm { get; private set; }
+    public string? Error { get; private set; }
+    public string Input { get; private set; } = "";
+    public bool Prefilled { get; private set; }
+    public string Nickname { get; private set; } = "";
+
+    public StatResult Result { get; private set; } = null!;
+    public List<OtherStat> MoreStats { get; private set; } = [];
+    public string ShareUrl { get; private set; } = "";
+    public string ShareText { get; private set; } = "";
+    public string? ShareTextWithRank { get; private set; }
+
+    private List<Answer> answers = [];
+
+    public async Task<IActionResult> OnGet(string slug, int id)
+    {
+        if (!await Load(slug, id)) return NotFound();
+
+        if (!visitor.LooksLikeBot)
+        {
+            db.Events.Add(new Event { Name = "open", GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        ShowForm = MyAnswer is null || Edit;
+        if (ShowForm) await Prefill();
+        else await BuildResult();
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAnswer(string slug, int id)
+    {
+        if (!await Load(slug, id)) return NotFound();
+
+        if (Me is null)
+        {
+            Nickname = Request.Form["nickname"].ToString().Trim();
+            if (Nickname.Length is < 1 or > 24)
+                Error = "Add a name of up to 24 characters. A nickname is fine.";
+        }
+
+        Input = Request.Form["value"].ToString();
+        double value = 0;
+        if (!ValueFormat.TryParse(Input, Stat.Kind, out value))
+        {
+            Error ??= Stat.Kind == ValueKind.Duration
+                ? "Enter minutes and seconds, like 2:30."
+                : Stat.Kind == ValueKind.Whole ? "Enter a whole number." : "Enter a number.";
+        }
+        else
+        {
+            var (hardMin, hardMax, softMin, softMax) = MetricLibrary.BoundsFor(Stat.LibraryKey);
+            if (value < hardMin || value > hardMax)
+                Error ??= "That number doesn't look right. Check it and try again.";
+            else if ((value < softMin || value > softMax) && Request.Form["confirm"] != "1")
+                NeedsConfirm = true;
+        }
+
+        if (Error is not null || NeedsConfirm)
+        {
+            if (Error is not null) NeedsConfirm = false;
+            ShowForm = true;
+            return Page();
+        }
+
+        var now = DateTime.UtcNow;
+        var joined = Me is null;
+        if (Me is null)
+        {
+            Me = new Member
+            {
+                GroupId = Group.Id,
+                DeviceId = visitor.DeviceId,
+                UserId = visitor.UserId,
+                Nickname = Nickname,
+                ShareCode = Visitor.NewCode(6),
+                Via = Via,
+                JoinedAt = now,
+            };
+            db.Members.Add(Me);
+        }
+
+        var isNewAnswer = MyAnswer is null;
+        if (MyAnswer is null)
+        {
+            MyAnswer = new Answer { StatId = Stat.Id, Value = value, CreatedAt = now, UpdatedAt = now };
+            Me.Answers.Add(MyAnswer);
+        }
+        else
+        {
+            MyAnswer.Value = value;
+            MyAnswer.UpdatedAt = now;
+        }
+        await db.SaveChangesAsync();
+
+        // Past values are kept so we can show personal progress later.
+        db.ValueHistory.Add(new ValueHistory { MemberId = Me.Id, StatId = Stat.Id, Value = value, At = now });
+        if (joined) db.Events.Add(new Event { Name = "join", GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now });
+        db.Events.Add(new Event
+        {
+            Name = isNewAnswer ? "answer" : "answer_updated",
+            GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now,
+        });
+        await db.SaveChangesAsync();
+
+        return Redirect($"/g/{Group.Slug}/s/{Stat.Id}");
+    }
+
+    public async Task<IActionResult> OnPostRemoveAnswer(string slug, int id)
+    {
+        if (!await Load(slug, id)) return NotFound();
+        if (Me is not null && MyAnswer is not null)
+        {
+            await db.ValueHistory.Where(h => h.MemberId == Me.Id && h.StatId == Stat.Id).ExecuteDeleteAsync();
+            db.Answers.Remove(MyAnswer);
+            await db.SaveChangesAsync();
+        }
+        return Redirect($"/g/{Group.Slug}");
+    }
+
+    private async Task<bool> Load(string slug, int id)
+    {
+        var group = await db.Groups.Include(g => g.Stats).FirstOrDefaultAsync(g => g.Slug == slug);
+        var stat = group?.Stats.FirstOrDefault(s => s.Id == id && s.ArchivedAt == null);
+        if (group is null || stat is null) return false;
+
+        Group = group;
+        Stat = stat;
+        IsAdmin = visitor.Owns(group);
+        Members = await db.Members.Where(m => m.GroupId == group.Id).ToListAsync();
+        answers = await db.Answers.Where(a => a.StatId == stat.Id).ToListAsync();
+        Me = visitor.FindMember(Members);
+        MyAnswer = Me is null ? null : answers.FirstOrDefault(a => a.MemberId == Me.Id);
+
+        if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
+
+        ViewData["Title"] = $"{stat.Name} · {group.Name}";
+        ViewData["OgTitle"] = answers.Count == 0
+            ? $"{group.Name} · {stat.Name}: be the first in"
+            : $"{group.Name} · {stat.Name}: {answers.Count} in. Where are you?";
+        ViewData["OgDescription"] = "See where you stand in your group. Takes 30 seconds, no account needed.";
+        return true;
+    }
+
+    private async Task Prefill()
+    {
+        if (MyAnswer is not null)
+        {
+            Input = ValueFormat.ForInput(MyAnswer.Value, Stat.Kind);
+            return;
+        }
+
+        var device = visitor.DeviceId;
+        var user = visitor.UserId;
+        var mine = db.Members.Where(m => m.DeviceId == device || (user != null && m.UserId == user));
+
+        if (Me is null)
+            Nickname = await mine.OrderByDescending(m => m.JoinedAt).Select(m => m.Nickname).FirstOrDefaultAsync() ?? "";
+
+        // Answered the same library stat in another group? Offer that value.
+        if (Stat.LibraryKey is null) return;
+        var previous = await (
+            from a in db.Answers
+            join m in mine on a.MemberId equals m.Id
+            join s in db.Stats on a.StatId equals s.Id
+            where s.LibraryKey == Stat.LibraryKey
+            orderby a.UpdatedAt descending
+            select (double?)a.Value).FirstOrDefaultAsync();
+        if (previous is null) return;
+        Input = ValueFormat.ForInput(previous.Value, Stat.Kind);
+        Prefilled = true;
+    }
+
+    private async Task BuildResult()
+    {
+        var nicknames = Members.ToDictionary(m => m.Id, m => m.Nickname);
+        Result = Standings.For(Stat, answers, nicknames, Me?.Id);
+
+        // Other stats in this group the member hasn't answered yet.
+        var answeredIds = await db.Answers.Where(a => a.MemberId == Me!.Id).Select(a => a.StatId).ToListAsync();
+        var activeIds = Group.Stats.Where(s => s.ArchivedAt == null).Select(s => s.Id).ToList();
+        var counts = await db.Answers
+            .Where(a => activeIds.Contains(a.StatId))
+            .GroupBy(a => a.StatId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
+        MoreStats = Standings.ByCategory(Group.Stats.Where(s => s.ArchivedAt == null && !answeredIds.Contains(s.Id)))
+            .SelectMany(g => g)
+            .Select(s => new OtherStat(s, counts.GetValueOrDefault(s.Id)))
+            .ToList();
+
+        ShareUrl = $"{Request.Scheme}://{Request.Host}/g/{Group.Slug}/s/{Stat.Id}?via={Me!.ShareCode}";
+        var count = Result.Answered;
+        ShareText = count > 1
+            ? $"{Group.Name} · {Stat.Name}: {count} of us are in. Where are you?"
+            : $"{Group.Name} · {Stat.Name}: I'm in. Add yours and see where you stand.";
+        if (Result.Mine is { } mine && count > 1 && Stat.Direction != Direction.Neutral)
+        {
+            var place = $"{ValueFormat.Ordinal(mine.Rank)} of {mine.Total}";
+            ShareTextWithRank = $"I'm {(mine.TiedWith > 0 ? "tied " : "")}{place} in {Group.Name} · {Stat.Name}. Can you beat {ValueFormat.Display(mine.Value, Stat.Kind, Stat.Unit)}?";
+        }
+    }
+}

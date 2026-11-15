@@ -1,0 +1,53 @@
+@model StatPickerModel
+@{
+    var remaining = MetricLibrary.MaxStatsPerGroup - Model.Existing.Count;
+}
+
+<fieldset class="picker" data-max="@remaining">
+    <legend>
+        Pick the stats
+        <small>Start with a few. You can add more any time.</small>
+    </legend>
+
+    @foreach (var group in MetricLibrary.All.GroupBy(m => m.Category))
+    {
+        <div class="pack">
+            <div class="pack-head">
+                <h3>@group.Key</h3>
+                <button type="button" class="link pack-all">Add all</button>
+            </div>
+            <div class="chips">
+                @foreach (var m in group)
+                {
+                    var existing = Model.Existing.Contains(m.Key);
+                    <label class="chip">
+                        <input type="checkbox" name="Keys" value="@m.Key"
+                               checked="@(existing || Model.Selected.Contains(m.Key))"
+                               disabled="@existing" data-locked="@(existing ? "1" : "0")" />
+                        <span>@m.Name</span>
+                    </label>
+                }
+            </div>
+        </div>
+    }
+</fieldset>
+
+<details class="custom" open="@(!string.IsNullOrWhiteSpace(Model.CustomName))">
+    <summary>Add your own stat</summary>
+    <label class="field">
+        <span>What are you asking?</span>
+        <input name="CustomName" value="@Model.CustomName" maxlength="60" placeholder="Books read this year" autocomplete="off" />
+    </label>
+    <label class="field">
+        <span>Unit (optional)</span>
+        <input name="CustomUnit" value="@Model.CustomUnit" maxlength="16" placeholder="books" autocomplete="off" />
+    </label>
+    <label class="field">
+        <span>Which way is better?</span>
+        <select name="CustomDirection">
+            <option value="@Direction.HigherIsBetter" selected="@(Model.CustomDirection == Direction.HigherIsBetter)">Higher is better</option>
+            <option value="@Direction.LowerIsBetter" selected="@(Model.CustomDirection == Direction.LowerIsBetter)">Lower is better</option>
+            <option value="@Direction.Neutral" selected="@(Model.CustomDirection == Direction.Neutral)">Neither, just compare</option>
+        </select>
+    </label>
+</details>

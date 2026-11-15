@@ -4,6 +4,7 @@ namespace RankMonkey.Web.Domain;
 /// One entry's position on one metric.
 /// Rank uses competition ranking (1, 2, 2, 4). For a neutral metric the rank is
 /// only a display order (highest first); use <see cref="LowerCount"/> instead.
+/// BeatenCount is how many entries this one is strictly better than.
 /// </summary>
 public record Standing(
     int EntryId,
@@ -12,6 +13,7 @@ public record Standing(
     int Total,
     int TiedWith,
     int LowerCount,
+    int BeatenCount,
     int? NextEntryId,
     double? GapToNext);
 
@@ -29,6 +31,7 @@ public static class Ranking
             var better = 0;
             var tied = -1; // do not count the entry itself
             var lower = 0;
+            var beaten = 0;
             int? nextId = null;
             double? gap = null;
 
@@ -36,6 +39,7 @@ public static class Ranking
             {
                 if (other < value) lower++;
                 if (other == value) tied++;
+                if (Beats(value, other)) beaten++;
                 if (!Beats(other, value)) continue;
 
                 better++;
@@ -47,7 +51,7 @@ public static class Ranking
                 }
             }
 
-            result[id] = new Standing(id, value, better + 1, values.Count, tied, lower, nextId, gap);
+            result[id] = new Standing(id, value, better + 1, values.Count, tied, lower, beaten, nextId, gap);
         }
         return result;
     }

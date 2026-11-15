@@ -9,31 +9,28 @@ namespace RankMonkey.Web.Pages;
 
 public class IndexModel(AppDb db, Visitor visitor) : PageModel
 {
-    public record BoardLink(string Slug, string Name, int Entries, bool IsOwner);
+    public record GroupLink(string Slug, string Name, int Members, int Stats, bool IsOwner);
 
-    public List<BoardLink> Boards { get; private set; } = [];
+    public List<GroupLink> Groups { get; private set; } = [];
 
     public async Task OnGet()
     {
         var device = visitor.DeviceId;
         var user = visitor.UserId;
 
-        var rows = await db.Boards
-            .Where(b => b.OwnerDeviceId == device
-                        || (user != null && b.OwnerUserId == user)
-                        || b.Entries.Any(e => e.DeviceId == device || (user != null && e.UserId == user)))
-            .OrderByDescending(b => b.CreatedAt)
-            .Select(b => new
-            {
-                b.Slug,
-                b.Name,
-                Entries = b.Entries.Count,
-                IsOwner = b.OwnerDeviceId == device || (user != null && b.OwnerUserId == user),
-            })
+        Groups = await db.Groups
+            .Where(g => g.OwnerDeviceId == device
+                        || (user != null && g.OwnerUserId == user)
+                        || g.Members.Any(m => m.DeviceId == device || (user != null && m.UserId == user)))
+            .OrderByDescending(g => g.CreatedAt)
+            .Select(g => new GroupLink(
+                g.Slug,
+                g.Name,
+                g.Members.Count,
+                g.Stats.Count(s => s.ArchivedAt == null),
+                g.OwnerDeviceId == device || (user != null && g.OwnerUserId == user)))
             .Take(50)
             .ToListAsync();
-
-        Boards = rows.Select(r => new BoardLink(r.Slug, r.Name, r.Entries, r.IsOwner)).ToList();
     }
 
     public async Task<IActionResult> OnPostSignOut()

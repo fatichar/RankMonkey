@@ -1,0 +1,162 @@
+@page "/g/{slug}"
+@model GroupModel
+@{
+    var self = $"/g/{Model.Group.Slug}";
+    var via = Model.Via is null ? "" : $"?via={Model.Via}";
+}
+
+<header class="group-head">
+    <div>
+        <h1 class="display">@Model.Group.Name</h1>
+        <p class="muted small">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") · @Model.ActiveStats stat@(Model.ActiveStats == 1 ? "" : "s")</p>
+    </div>
+    <span class="badge-mark" aria-hidden="true">@Avatar.Initials(Model.Group.Name)</span>
+</header>
+
+@if (Model.Me is null)
+{
+    <p class="lede">Pick any stat, add your number and see where you stand. Takes 30 seconds, no account needed.</p>
+}
+
+@if (Model.Sections.Count > 1)
+{
+    <nav class="tabs" aria-label="Categories">
+        @foreach (var s in Model.Sections)
+        {
+            <a class="chip" href="#cat-@s.Category.Replace(' ', '-').ToLowerInvariant()">@s.Category</a>
+        }
+    </nav>
+}
+
+@foreach (var sec in Model.Sections)
+{
+    <section id="cat-@sec.Category.Replace(' ', '-').ToLowerInvariant()" class="cat">
+        <h2 class="cat-title">@sec.Category</h2>
+        <div class="tiles">
+            @foreach (var t in sec.Tiles)
+            {
+                var neutral = t.Stat.Direction == Direction.Neutral;
+                <div class="tile-wrap">
+                    <a class="card tile @(t.IsNew || (t.Mine is null && Model.Me is not null) ? "hot-edge" : null)" href="@self/s/@t.Stat.Id@via">
+                        <span class="tile-name">
+                            @t.Stat.Name
+                            @if (t.IsNew)
+                            {
+                                <em class="tag">New</em>
+                            }
+                        </span>
+                        @if (t.Mine is not null && !neutral)
+                        {
+                            <span class="tile-num accent">@ValueFormat.Ordinal(t.Mine.Rank)</span>
+                            <span class="muted small">of @t.Mine.Total</span>
+                            <span class="bar"><i style="width:@((t.BeatenShare * 100).ToString("0"))%"></i></span>
+                        }
+                        else if (t.Mine is not null)
+                        {
+                            <span class="tile-num">@ValueFormat.Display(t.Mine.Value, t.Stat.Kind, t.Stat.Unit)</span>
+                            <span class="muted small">@t.Answered in</span>
+                        }
+                        else
+                        {
+                            <span class="tile-num">@t.Answered in</span>
+                            <span class="hot small">@(t.Answered == 0 ? "Be first" : "Add yours")</span>
+                        }
+                    </a>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (Model.Sections.Count == 0)
+{
+    <p class="alert">This group has no stats yet.</p>
+}
+
+@if (Model.NewMembersThisWeek > 0 || Model.AnswersThisWeek > 0)
+{
+    <div class="card pulse-strip">
+        <span class="cool" aria-hidden="true">▲</span>
+        <div class="small">
+            <strong>This week</strong>
+            <span class="muted">
+                @Model.NewMembersThisWeek new member@(Model.NewMembersThisWeek == 1 ? "" : "s") ·
+                @Model.AnswersThisWeek answer@(Model.AnswersThisWeek == 1 ? "" : "s") added or updated
+            </span>
+        </div>
+    </div>
+}
+
+<section class="card share" data-slug="@Model.Group.Slug" data-url="@Model.InviteUrl" data-text="@Model.InviteText">
+    <h2>Invite people</h2>
+    <p class="preview">@Model.InviteText</p>
+    <div class="buttons">
+        <a class="btn primary share-wa" target="_blank" rel="noopener"
+           href="https://wa.me/?text=@Uri.EscapeDataString(Model.InviteText + " " + Model.InviteUrl)">Share on WhatsApp</a>
+        <button class="btn ghost share-copy" type="button">Copy link</button>
+        <button class="btn ghost share-native" type="button" hidden>More</button>
+    </div>
+</section>
+
+<details class="card members" id="members">
+    <summary>Members (@Model.Members.Count)</summary>
+    <ul>
+        @foreach (var m in Model.Members)
+        {
+            <li>
+                <span class="avatar a@(Avatar.Hue(m.Nickname))" aria-hidden="true">@Avatar.Initials(m.Nickname)</span>
+                <span class="who">@m.Nickname@(m.Id == Model.Me?.Id ? " (you)" : "")</span>
+                @if (Model.IsAdmin && m.Id != Model.Me?.Id)
+                {
+                    <form method="post" action="@self?handler=RemoveMember" class="inline" data-confirm="Remove @m.Nickname and their answers from the group?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="memberId" value="@m.Id" />
+                        <button class="link danger small" type="submit">Remove</button>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+</details>
+
+@if (Model.IsAdmin && Model.Sections.Count > 0)
+{
+    <details class="card members" id="manage-stats">
+        <summary>Manage stats</summary>
+        <ul>
+            @foreach (var t in Model.Sections.SelectMany(s => s.Tiles))
+            {
+                <li>
+                    <span class="who">@t.Stat.Name <span class="muted small">· @t.Answered in</span></span>
+                    <form method="post" action="@self?handler=Archive" class="inline" data-confirm="Hide '@t.Stat.Name' from the group? Answers are kept.">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="statId" value="@t.Stat.Id" />
+                        <button class="link danger small" type="submit">Hide</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </details>
+}
+
+<section class="manage">
+    @if (Model.IsAdmin)
+    {
+        <a class="btn ghost" href="@self/add">Add stats</a>
+    }
+    <a class="btn ghost" href="/new?from=@Model.Group.Slug">Start a group with these stats</a>
+    @if (Model.Me is not null)
+    {
+        <form method="post" action="@self?handler=Leave" class="inline" data-confirm="Leave @Model.Group.Name? Your answers here are removed.">
+            @Html.AntiForgeryToken()
+            <button class="link danger" type="submit">Leave group</button>
+        </form>
+    }
+    @if (Model.IsAdmin)
+    {
+        <form method="post" action="@self?handler=Delete" class="inline" data-confirm="Delete @Model.Group.Name and everyone's answers? This can't be undone.">
+            @Html.AntiForgeryToken()
+            <button class="link danger" type="submit">Delete group</button>
+        </form>
+    }
+</section>

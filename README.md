@@ -1,6 +1,6 @@
 # RankMonkey
 
-Start a board, share one link, and everyone in the group sees where they rank. No account needed to join.
+Start a group, pick the stats worth comparing, and share one link. Everyone sees where they rank. No account needed to join. Installable as a PWA.
 
 ASP.NET Core Razor Pages on .NET 10, EF Core with SQLite.
 
@@ -30,8 +30,22 @@ Set these with `dotnet user-secrets` locally or environment variables in product
 
 - `src/RankMonkey.Web/Domain`: the metric library, ranking rules and value parsing. No web or database dependencies.
 - `src/RankMonkey.Web/Data`: entities, `AppDb` and migrations.
-- `src/RankMonkey.Web/Pages`: home, create (`/new`), board (`/b/{slug}`), stats and privacy.
-- `tests/RankMonkey.Tests`: ranking and parsing tests.
+- `src/RankMonkey.Web/Services`: the visitor (device cookie and sign-in), per-stat standings, and the stat picker.
+- `src/RankMonkey.Web/Pages`: home, start a group (`/new`), group (`/g/{slug}`), add stats (`/g/{slug}/add`), stat (`/g/{slug}/s/{id}`), stats and privacy.
+- `src/RankMonkey.Web/wwwroot`: theme (`site.css`), page script and install prompt (`site.js`), service worker (`sw.js`), manifest and icons.
+- `tests/RankMonkey.Tests`: ranking, standings and parsing tests.
+
+## Model
+
+A **group** is a persistent set of **members** with one link. A group has **stats** (from the library, grouped by category, or custom); each member has at most one **answer** per stat, and each stat ranks the members who answered it. Every submitted value is also kept in `ValueHistory` for progress views later.
+
+## Install as an app
+
+`manifest.webmanifest` and `sw.js` make the site installable. Signed-in visitors get an install prompt: on Chrome, Edge and Android it triggers the browser's installer; on iPhone Safari it explains Share → Add to Home Screen. Dismissing it hides it for 14 days. Installation needs HTTPS in production (localhost is exempt).
+
+The service worker caches only the app shell and an offline page. Pages are always fetched from the network. Bump `VERSION` in `sw.js` when shell files change.
+
+## Database
 
 After changing an entity, add a migration:
 

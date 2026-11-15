@@ -4,17 +4,18 @@
     ViewData["Title"] = "Stats";
 }
 
-<h1>Stats</h1>
-<p class="muted">Opens count distinct devices. "Via participants" are answers that arrived through a link shared by someone other than the board's creator.</p>
+<h1 class="display">Stats</h1>
+<p class="muted small">Opens count distinct devices. Completion is members per opener. "Via participants" joined through a link shared by someone other than the group's creator.</p>
 
 <div class="scroll">
-    <table class="rows stats">
+    <table class="stats">
         <thead>
             <tr>
-                <th>Board</th>
+                <th>Group</th>
                 <th>Opens</th>
-                <th>Answers</th>
+                <th>Members</th>
                 <th>Completion</th>
+                <th>Answers</th>
                 <th>Signed in</th>
                 <th>Sharers</th>
                 <th>Via participants</th>
@@ -25,10 +26,11 @@
             @foreach (var r in Model.Rows)
             {
                 <tr>
-                    <td class="who"><a href="/b/@r.Slug">@r.Name</a></td>
+                    <td><a href="/g/@r.Slug">@r.Name</a></td>
                     <td>@r.Opens</td>
-                    <td>@r.Entries</td>
-                    <td>@(r.Opens == 0 ? "–" : $"{100.0 * r.Entries / r.Opens:0}%")</td>
+                    <td>@r.Members</td>
+                    <td>@(r.Opens == 0 ? "–" : $"{100.0 * r.Members / r.Opens:0}%")</td>
+                    <td>@r.Answers</td>
                     <td>@r.SignedIn</td>
                     <td>@r.Sharers</td>
                     <td>@r.ViaParticipants</td>

@@ -99,34 +99,41 @@ app.MapGet("/signin/done", async (string? returnUrl, HttpContext ctx, AppDb db, 
     user.Name = ctx.User.FindFirstValue(ClaimTypes.Name);
 
     var device = visitor.DeviceId;
-    var alreadyOn = await db.Entries.Where(e => e.UserId == userId).Select(e => e.BoardId).ToListAsync();
-    var guestEntries = await db.Entries.Where(e => e.DeviceId == device && e.UserId == null).ToListAsync();
-    foreach (var entry in guestEntries.Where(e => !alreadyOn.Contains(e.BoardId)))
-        entry.UserId = userId;
+    var alreadyIn = await db.Members.Where(m => m.UserId == userId).Select(m => m.GroupId).ToListAsync();
+    var guestMembers = await db.Members.Where(m => m.DeviceId == device && m.UserId == null).ToListAsync();
+    foreach (var member in guestMembers.Where(m => !alreadyIn.Contains(m.GroupId)))
+        member.UserId = userId;
 
-    var guestBoards = await db.Boards.Where(b => b.OwnerDeviceId == device && b.OwnerUserId == null).ToListAsync();
-    foreach (var board in guestBoards)
-        board.OwnerUserId = userId;
+    var guestGroups = await db.Groups.Where(g => g.OwnerDeviceId == device && g.OwnerUserId == null).ToListAsync();
+    foreach (var group in guestGroups)
+        group.OwnerUserId = userId;
 
     db.Events.Add(new Event { Name = "signin", DeviceId = device, At = now });
     await db.SaveChangesAsync();
     return Results.Redirect(SafeReturnUrl(returnUrl));
 });
 
-// Share-button clicks, reported by the page.
-string[] shareEvents = ["share_whatsapp", "share_copy", "share_native"];
-app.MapPost("/e", async (ShareEvent e, AppDb db, Visitor visitor) =>
+// Client-side events: share-button clicks and the install prompt.
+string[] clientEvents = ["share_whatsapp", "share_copy", "share_native", "install_prompt_shown", "install_accepted", "install_dismissed", "installed"];
+app.MapPost("/e", async (ClientEvent e, AppDb db, Visitor visitor) =>
 {
-    if (!shareEvents.Contains(e.Name)) return Results.BadRequest();
-    var boardId = await db.Boards.Where(b => b.Slug == e.Slug).Select(b => (int?)b.Id).FirstOrDefaultAsync();
-    if (boardId is null) return Results.NotFound();
-    db.Events.Add(new Event { Name = e.Name, BoardId = boardId, DeviceId = visitor.DeviceId, At = DateTime.UtcNow });
+    if (!clientEvents.Contains(e.Name)) return Results.BadRequest();
+    int? groupId = null;
+    if (!string.IsNullOrEmpty(e.Slug))
+    {
+        groupId = await db.Groups.Where(g => g.Slug == e.Slug).Select(g => (int?)g.Id).FirstOrDefaultAsync();
+        if (groupId is null) return Results.NotFound();
+    }
+    var statId = groupId is null || e.StatId is null
+        ? null
+        : await db.Stats.Where(s => s.Id == e.StatId && s.GroupId == groupId).Select(s => (int?)s.Id).FirstOrDefaultAsync();
+    db.Events.Add(new Event { Name = e.Name, GroupId = groupId, StatId = statId, DeviceId = visitor.DeviceId, At = DateTime.UtcNow });
     await db.SaveChangesAsync();
     return Results.NoContent();
 });
 
 app.Run();
 
-record ShareEvent(string Name, string Slug);
+record ClientEvent(string Name, string? Slug, int? StatId);
 
 public partial class Program;

@@ -22,8 +22,15 @@ public class Visitor(IHttpContextAccessor accessor)
     public string? UserId => Http.User.FindFirstValue(ClaimTypes.NameIdentifier);
     public bool IsSignedIn => UserId != null;
 
-    public bool Owns(Entry e) => (UserId != null && e.UserId == UserId) || e.DeviceId == DeviceId;
-    public bool Owns(Board b) => (UserId != null && b.OwnerUserId == UserId) || b.OwnerDeviceId == DeviceId;
+    public bool Owns(Group g) => (UserId != null && g.OwnerUserId == UserId) || g.OwnerDeviceId == DeviceId;
+
+    /// <summary>This visitor's membership among a group's members: by account first, then by device.</summary>
+    public Member? FindMember(IEnumerable<Member> members)
+    {
+        var list = members as IReadOnlyCollection<Member> ?? members.ToList();
+        return (UserId is null ? null : list.FirstOrDefault(m => m.UserId == UserId))
+               ?? list.FirstOrDefault(m => m.DeviceId == DeviceId && (m.UserId == null || m.UserId == UserId));
+    }
 
     /// <summary>Link previews and crawlers fetch pages too; they should not count as people.</summary>
     public bool LooksLikeBot

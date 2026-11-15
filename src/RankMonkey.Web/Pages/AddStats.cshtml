@@ -1,0 +1,17 @@
+@page "/g/{slug}/add"
+@model AddStatsModel
+
+<p class="eyebrow">@Model.Group.Name</p>
+<h1 class="display">Add stats</h1>
+<p class="muted">Members see new stats the next time they open the group. Stats already in the group are ticked.</p>
+
+@if (Model.Error is not null)
+{
+    <p class="alert" role="alert">@Model.Error</p>
+}
+
+<form method="post" class="stack">
+    <partial name="_StatPicker" model="Model.Picker" />
+    <button class="btn primary wide" type="submit">Add to group</button>
+    <a class="btn ghost wide" href="/g/@Model.Group.Slug">Cancel</a>
+</form>

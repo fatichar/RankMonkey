@@ -24,7 +24,10 @@ public record MetricDef(
 
 public static class MetricLibrary
 {
-    public const int MaxMetricsPerBoard = 3;
+    public const int MaxStatsPerGroup = 20;
+    public const string CustomCategory = "Your own";
+
+    public static readonly IReadOnlyList<string> Categories = ["Fitness", "Activism", "Vegan life", CustomCategory];
 
     public static readonly IReadOnlyList<MetricDef> All =
     [
