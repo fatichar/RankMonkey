@@ -11,7 +11,14 @@
 
 @if (Model.ShowForm)
 {
-    <section class="join">
+    <section class="join narrow">
+        @if (Model.Inviter is not null)
+        {
+            <div class="card invited">
+                <span class="avatar a@(Avatar.Hue(Model.Inviter.Nickname))" aria-hidden="true">@Avatar.Initials(Model.Inviter.Nickname)</span>
+                <div><strong>@Model.Inviter.Nickname invited you</strong><div class="muted small">Add yours to see where you stand against them.</div></div>
+            </div>
+        }
         <p class="eyebrow">@stat.Category</p>
         <h1 class="display">@stat.Name</h1>
         <p class="lede">
@@ -58,8 +65,9 @@
             @if (Model.Me is null)
             {
                 <label class="field">
-                    <span>Your name in @Model.Group.Name</span>
-                    <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="nickname" placeholder="A nickname is fine" />
+                    <span>Your name</span>
+                    <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="name" placeholder="Priya Sharma" />
+                    <small>Use the name @Model.Group.Name knows you by, so everyone can tell who they're up against.</small>
                 </label>
                 <p class="muted small">Anyone with the link sees your answer under this name. No account needed, and you can remove it any time.</p>
             }
@@ -85,6 +93,8 @@ else
     var rival = r.Rival;
     var neutral = stat.Direction == Direction.Neutral;
 
+    <div class="split">
+    <div class="split-main">
     <section class="result">
         <p class="eyebrow">@stat.Name</p>
 
@@ -165,6 +175,17 @@ else
         <p class="muted small">Self-reported by @r.Answered of @Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") in @Model.Group.Name.</p>
     </section>
 
+    <section class="manage">
+        <a class="btn ghost" href="@self?edit=true">Update my answer</a>
+        <form method="post" action="@self?handler=RemoveAnswer" class="inline" data-confirm="Remove your answer to this stat?">
+            @Html.AntiForgeryToken()
+            <button class="link danger" type="submit">Remove my answer</button>
+        </form>
+    </section>
+    </div>
+
+    <aside class="split-side">
+
     <section class="card share" data-slug="@Model.Group.Slug" data-stat="@stat.Id" data-url="@Model.ShareUrl"
              data-text="@Model.ShareText" data-text-rank="@Model.ShareTextWithRank">
         <h2>Challenge the group</h2>
@@ -182,6 +203,19 @@ else
             <button class="btn ghost share-copy" type="button">Copy link</button>
             <button class="btn ghost share-native" type="button" hidden>More</button>
         </div>
+    </section>
+
+    <section class="card story" data-card="@Model.StoryCardJson" data-slug="@Model.Group.Slug" data-stat="@stat.Id">
+        <h2>Post it to your status</h2>
+        <p class="muted small">A picture of your rank for WhatsApp status or an Instagram story. It shows your name and number only, nobody else's.</p>
+        <div class="story-preview" hidden>
+            <img alt="Your rank picture" width="270" height="480" />
+        </div>
+        <div class="buttons">
+            <button class="btn primary story-make" type="button">Make my picture</button>
+            <a class="btn ghost story-save" download="rankmonkey.png" hidden>Save picture</a>
+        </div>
+        <p class="muted small story-hint" hidden></p>
     </section>
 
     @if (Model.MoreStats.Count > 0)
@@ -211,11 +245,6 @@ else
         </section>
     }
 
-    <section class="manage">
-        <a class="btn ghost" href="@self?edit=true">Update my answer</a>
-        <form method="post" action="@self?handler=RemoveAnswer" class="inline" data-confirm="Remove your answer to this stat?">
-            @Html.AntiForgeryToken()
-            <button class="link danger" type="submit">Remove my answer</button>
-        </form>
-    </section>
+    </aside>
+    </div>
 }

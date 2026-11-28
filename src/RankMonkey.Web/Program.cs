@@ -114,7 +114,7 @@ app.MapGet("/signin/done", async (string? returnUrl, HttpContext ctx, AppDb db, 
 });
 
 // Client-side events: share-button clicks and the install prompt.
-string[] clientEvents = ["share_whatsapp", "share_copy", "share_native", "install_prompt_shown", "install_accepted", "install_dismissed", "installed"];
+string[] clientEvents = ["share_whatsapp", "share_copy", "share_native", "install_prompt_shown", "install_accepted", "install_dismissed", "installed", "share_status", "story_saved"];
 app.MapPost("/e", async (ClientEvent e, AppDb db, Visitor visitor) =>
 {
     if (!clientEvents.Contains(e.Name)) return Results.BadRequest();

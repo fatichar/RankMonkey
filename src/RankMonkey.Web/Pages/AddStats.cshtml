@@ -1,5 +1,6 @@
 @page "/g/{slug}/add"
 @model AddStatsModel
+<div class="narrow">
 
 <p class="eyebrow">@Model.Group.Name</p>
 <h1 class="display">Add stats</h1>
@@ -15,3 +16,4 @@
     <button class="btn primary wide" type="submit">Add to group</button>
     <a class="btn ghost wide" href="/g/@Model.Group.Slug">Cancel</a>
 </form>
+</div>

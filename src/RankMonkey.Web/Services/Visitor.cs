@@ -21,6 +21,8 @@ public class Visitor(IHttpContextAccessor accessor)
     public string DeviceId => (string)Http.Items[ItemKey]!;
     public string? UserId => Http.User.FindFirstValue(ClaimTypes.NameIdentifier);
     public bool IsSignedIn => UserId != null;
+    /// <summary>The name from the sign-in provider, used to suggest a real name when joining a group.</summary>
+    public string? DisplayName => Http.User.FindFirstValue(ClaimTypes.Name);
 
     public bool Owns(Group g) => (UserId != null && g.OwnerUserId == UserId) || g.OwnerDeviceId == DeviceId;
 

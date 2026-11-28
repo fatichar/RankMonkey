@@ -12,6 +12,17 @@ public class Group
     public string OwnerDeviceId { get; set; } = "";
     public string? OwnerUserId { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// A bigger group this one belongs to (Baner Vegans is part of Pune Vegans).
+    /// Set by this group's admin; it only promotes the parent to members and never
+    /// makes anyone a member of it.
+    /// </summary>
+    public int? ParentGroupId { get; set; }
+    /// <summary>Whether the parent's admin accepted the link, so the parent lists this group.</summary>
+    public bool ParentApproved { get; set; }
+    public DateTime? ParentLinkedAt { get; set; }
+
     public List<Stat> Stats { get; set; } = [];
     public List<Member> Members { get; set; } = [];
 }
@@ -115,6 +126,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(60);
             e.HasMany(x => x.Stats).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Members).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.ParentGroupId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<Member>(e =>

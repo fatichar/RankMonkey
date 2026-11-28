@@ -7,15 +7,46 @@
 
 <header class="group-head">
     <div>
+        @if (Model.Parent is not null && (Model.Group.ParentApproved || Model.IsAdmin))
+        {
+            <a class="crumb up" href="/g/@Model.Parent.Slug">Part of @Model.Parent.Name</a>
+        }
         <h1 class="display">@Model.Group.Name</h1>
         <p class="muted small">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") · @Model.ActiveStats stat@(Model.ActiveStats == 1 ? "" : "s")</p>
     </div>
     <span class="badge-mark" aria-hidden="true">@Avatar.Initials(Model.Group.Name)</span>
 </header>
 
+@if (Model.Inviter is not null)
+{
+    <div class="card invited">
+        <span class="avatar a@(Avatar.Hue(Model.Inviter.Nickname))" aria-hidden="true">@Avatar.Initials(Model.Inviter.Nickname)</span>
+        <div><strong>@Model.Inviter.Nickname invited you</strong><div class="muted small">Pick a stat below, or join first.</div></div>
+    </div>
+}
+
 @if (Model.Me is null)
 {
     <p class="lede">Pick any stat, add your number and see where you stand. Takes 30 seconds, no account needed.</p>
+    <a class="btn ghost" href="@self/join@via">Join without answering yet</a>
+}
+else
+{
+    <div class="buttons head-actions">
+        <a class="btn ghost" href="#invite">Invite friends</a>
+    </div>
+}
+
+@if (Model.JoinSuggestion is { } sug)
+{
+    <a class="card suggest" href="/g/@sug.Group.Slug/join?from=@sug.Via.Slug">
+        <span class="suggest-icon" aria-hidden="true">↑</span>
+        <span class="suggest-text">
+            <strong>@sug.Via.Name is part of @sug.Group.Name</strong>
+            <span class="muted small">@sug.Members member@(sug.Members == 1 ? "" : "s"). See how you compare in the bigger group.</span>
+        </span>
+        <span class="btn primary">Join</span>
+    </a>
 }
 
 @if (Model.Sections.Count > 1)
@@ -73,6 +104,29 @@
     <p class="alert">This group has no stats yet.</p>
 }
 
+@if (Model.Children.Count > 0)
+{
+    <section>
+        <h2 class="cat-title">Groups in @Model.Group.Name</h2>
+        <ul class="more">
+            @foreach (var c in Model.Children)
+            {
+                <li>
+                    <a class="card tile-row" href="/g/@c.Slug">
+                        <span class="group-line">
+                            <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(c.Name)</span>
+                            <strong>@c.Name</strong>
+                        </span>
+                        <span class="muted small">@c.Members member@(c.Members == 1 ? "" : "s")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<div class="group-foot">
+<div class="group-foot-main">
 @if (Model.NewMembersThisWeek > 0 || Model.AnswersThisWeek > 0)
 {
     <div class="card pulse-strip">
@@ -87,8 +141,12 @@
     </div>
 }
 
-<section class="card share" data-slug="@Model.Group.Slug" data-url="@Model.InviteUrl" data-text="@Model.InviteText">
-    <h2>Invite people</h2>
+<section class="card share" id="invite" data-slug="@Model.Group.Slug" data-url="@Model.InviteUrl" data-text="@Model.InviteText">
+    <h2>Invite friends</h2>
+    @if (Model.Me is not null)
+    {
+        <p class="muted small">Your link tells them you invited them.</p>
+    }
     <p class="preview">@Model.InviteText</p>
     <div class="buttons">
         <a class="btn primary share-wa" target="_blank" rel="noopener"
@@ -98,6 +156,8 @@
     </div>
 </section>
 
+</div>
+<div class="group-foot-side">
 <details class="card members" id="members">
     <summary>Members (@Model.Members.Count)</summary>
     <ul>
@@ -119,6 +179,58 @@
     </ul>
 </details>
 
+@if (Model.IsAdmin)
+{
+    <details class="card members links" id="links" open="@(Model.LinkError is not null || Model.PendingChildren.Count > 0)">
+        <summary>Bigger group@(Model.PendingChildren.Count > 0 ? $" · {Model.PendingChildren.Count} request{(Model.PendingChildren.Count == 1 ? "" : "s")}" : "")</summary>
+
+        @if (Model.Parent is not null)
+        {
+            <p class="small">
+                Part of <a href="/g/@Model.Parent.Slug">@Model.Parent.Name</a>. Your members are invited to join it.
+                @(Model.Group.ParentApproved ? "" : $"It lists {Model.Group.Name} once its admin agrees.")
+            </p>
+            <form method="post" action="@self?handler=UnlinkParent" class="inline" data-confirm="Stop linking @Model.Group.Name to @Model.Parent.Name?">
+                @Html.AntiForgeryToken()
+                <button class="link danger small" type="submit">Unlink</button>
+            </form>
+        }
+        else
+        {
+            <p class="muted small">Is @Model.Group.Name part of a bigger group, like a city or national one? Paste that group's link. Your members get a one-tap invite to join it; nobody is added automatically.</p>
+            @if (Model.LinkError is not null)
+            {
+                <p class="alert" role="alert">@Model.LinkError</p>
+            }
+            <form method="post" action="@self?handler=SetParent" class="stack link-form">
+                @Html.AntiForgeryToken()
+                <input name="parentLink" required placeholder="https://…/g/abcd1234" autocomplete="off" aria-label="Bigger group's link" />
+                <button class="btn ghost" type="submit">Link</button>
+            </form>
+        }
+
+        @if (Model.PendingChildren.Count > 0)
+        {
+            <h3>Want to be listed in @Model.Group.Name</h3>
+            <ul>
+                @foreach (var c in Model.PendingChildren)
+                {
+                    <li>
+                        <a class="who" href="/g/@c.Slug">@c.Name</a>
+                        <span class="muted small">@c.Members</span>
+                        <form method="post" action="@self?handler=ReviewChild" class="inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="childId" value="@c.Id" />
+                            <button class="link small" type="submit" name="approve" value="true">List it</button>
+                            <button class="link danger small" type="submit" name="approve" value="false">Decline</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </details>
+}
+
 @if (Model.IsAdmin && Model.Sections.Count > 0)
 {
     <details class="card members" id="manage-stats">
@@ -138,6 +250,9 @@
         </ul>
     </details>
 }
+
+</div>
+</div>
 
 <section class="manage">
     @if (Model.IsAdmin)

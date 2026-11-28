@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,8 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
     public string ShareUrl { get; private set; } = "";
     public string ShareText { get; private set; } = "";
     public string? ShareTextWithRank { get; private set; }
+    /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
+    public Member? Inviter { get; private set; }
 
     private List<Answer> answers = [];
 
@@ -63,7 +66,7 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         {
             Nickname = Request.Form["nickname"].ToString().Trim();
             if (Nickname.Length is < 1 or > 24)
-                Error = "Add a name of up to 24 characters. A nickname is fine.";
+                Error = "Add your name, up to 24 characters.";
         }
 
         Input = Request.Form["value"].ToString();
@@ -160,6 +163,7 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         MyAnswer = Me is null ? null : answers.FirstOrDefault(a => a.MemberId == Me.Id);
 
         if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
+        if (Me is null && Via is not null) Inviter = Members.FirstOrDefault(m => m.ShareCode == Via);
 
         ViewData["Title"] = $"{stat.Name} · {group.Name}";
         ViewData["OgTitle"] = answers.Count == 0
@@ -182,7 +186,8 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         var mine = db.Members.Where(m => m.DeviceId == device || (user != null && m.UserId == user));
 
         if (Me is null)
-            Nickname = await mine.OrderByDescending(m => m.JoinedAt).Select(m => m.Nickname).FirstOrDefaultAsync() ?? "";
+            Nickname = await mine.OrderByDescending(m => m.JoinedAt).Select(m => m.Nickname).FirstOrDefaultAsync()
+                       ?? Trim(visitor.DisplayName, 24);
 
         // Answered the same library stat in another group? Offer that value.
         if (Stat.LibraryKey is null) return;
@@ -197,6 +202,8 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         Input = ValueFormat.ForInput(previous.Value, Stat.Kind);
         Prefilled = true;
     }
+
+    private static string Trim(string? s, int max) => s is null ? "" : s.Length <= max ? s : s[..max].TrimEnd();
 
     private async Task BuildResult()
     {
@@ -226,5 +233,41 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
             var place = $"{ValueFormat.Ordinal(mine.Rank)} of {mine.Total}";
             ShareTextWithRank = $"I'm {(mine.TiedWith > 0 ? "tied " : "")}{place} in {Group.Name} · {Stat.Name}. Can you beat {ValueFormat.Display(mine.Value, Stat.Kind, Stat.Unit)}?";
         }
+
+        StoryCardJson = JsonSerializer.Serialize(BuildStoryCard(), JsonOptions);
+    }
+
+    /// <summary>What the status/story picture shows. Only this member's own name and number go on it.</summary>
+    public record StoryCard(
+        string Group, string Stat, bool Neutral, string? Rank, int Total, double Share,
+        string Headline, string Sub, string Value, string Name, string Challenge, string Link, string ShareText);
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public string StoryCardJson { get; private set; } = "";
+
+    private StoryCard BuildStoryCard()
+    {
+        var mine = Result.Mine!;
+        var value = ValueFormat.Display(mine.Value, Stat.Kind, Stat.Unit);
+        var neutral = Stat.Direction == Direction.Neutral;
+        string headline, sub;
+        if (neutral)
+        {
+            headline = value;
+            sub = mine.Total == 1 ? "First one in" : $"Higher than {mine.LowerCount} of {mine.Total - 1} others";
+        }
+        else if (mine.Total == 1) { headline = "First one in"; sub = $"in {Group.Name}"; }
+        else if (mine.BeatenCount == mine.Total - 1) { headline = "Top of the group"; sub = $"ahead of all {mine.Total - 1} others"; }
+        else if (mine.BeatenCount == 0) { headline = "On the board"; sub = "and coming for you"; }
+        else { headline = $"I beat {mine.BeatenCount}"; sub = $"of {mine.Total - 1} others in {Group.Name}"; }
+
+        var rank = neutral ? null : (mine.TiedWith > 0 ? "=" : "") + ValueFormat.Ordinal(mine.Rank);
+        return new StoryCard(
+            Group.Name, Stat.Name, neutral, rank, mine.Total, Result.BeatenShare,
+            headline, sub, value, Me!.Nickname,
+            neutral ? "Where do you land?" : $"Can you beat {value}?",
+            $"{Request.Host}/g/{Group.Slug}",
+            ShareTextWithRank ?? ShareText);
     }
 }

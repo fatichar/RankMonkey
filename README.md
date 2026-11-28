@@ -39,6 +39,10 @@ Set these with `dotnet user-secrets` locally or environment variables in product
 
 A **group** is a persistent set of **members** with one link. A group has **stats** (from the library, grouped by category, or custom); each member has at most one **answer** per stat, and each stat ranks the members who answered it. Every submitted value is also kept in `ValueHistory` for progress views later.
 
+A group can link to a **parent** group (Baner Vegans → Pune Vegans → Maharashtra Vegans). The child's admin sets the link by pasting the parent's link; the parent lists the child once its admin approves (automatic when one person admins both). Members of the child are offered the nearest bigger group they haven't joined, and joining it (`/g/{slug}/join`) can bring their answers to matching library stats, only the ones they tick. Nobody is ever added to a group automatically.
+
+Share links carry the sharer's code (`?via=`), so the person who opens one sees who invited them. The stat page can also draw a 1080×1920 picture of your rank (`wwwroot/story.js`) for WhatsApp status or an Instagram story: phones get the share sheet, desktops a download.
+
 ## Install as an app
 
 `manifest.webmanifest` and `sw.js` make the site installable. Signed-in visitors get an install prompt: on Chrome, Edge and Android it triggers the browser's installer; on iPhone Safari it explains Share → Add to Home Screen. Dismissing it hides it for 14 days. Installation needs HTTPS in production (localhost is exempt).

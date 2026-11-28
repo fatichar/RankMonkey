@@ -76,5 +76,9 @@
     </aside>
 
     <script src="~/site.js" asp-append-version="true"></script>
+    @if (Context.Request.Path.Value?.Contains("/s/") == true)
+    {
+        <script src="~/story.js" asp-append-version="true"></script>
+    }
 </body>
 </html>

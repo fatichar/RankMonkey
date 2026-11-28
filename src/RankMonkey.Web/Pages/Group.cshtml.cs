@@ -25,10 +25,37 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
     public string InviteUrl { get; private set; } = "";
     public string InviteText { get; private set; } = "";
 
+    public record ChildGroup(int Id, string Slug, string Name, int Members);
+
+    /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
+    public Member? Inviter { get; private set; }
+    public Group? Parent { get; private set; }
+    public GroupLinks.Suggestion? JoinSuggestion { get; private set; }
+    public List<ChildGroup> Children { get; private set; } = [];
+    public List<ChildGroup> PendingChildren { get; private set; } = [];
+    public string? LinkError { get; private set; }
+
     public async Task<IActionResult> OnGet(string slug)
     {
         if (!await Load(slug)) return NotFound();
+        return await Show();
+    }
+
+    private async Task<IActionResult> Show()
+    {
         if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
+        if (Me is null && Via is not null) Inviter = Members.FirstOrDefault(m => m.ShareCode == Via);
+
+        if (Group.ParentGroupId is { } parentId) Parent = await db.Groups.FirstOrDefaultAsync(g => g.Id == parentId);
+        if (Me is not null) JoinSuggestion = await GroupLinks.NextParentToJoin(db, Group, visitor);
+
+        var children = await db.Groups
+            .Where(g => g.ParentGroupId == Group.Id)
+            .OrderBy(g => g.Name)
+            .Select(g => new { g.ParentApproved, Child = new ChildGroup(g.Id, g.Slug, g.Name, g.Members.Count) })
+            .ToListAsync();
+        Children = children.Where(c => c.ParentApproved).Select(c => c.Child).ToList();
+        if (IsAdmin) PendingChildren = children.Where(c => !c.ParentApproved).Select(c => c.Child).ToList();
 
         if (!visitor.LooksLikeBot)
         {
@@ -59,8 +86,66 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
         }
 
         InviteUrl = $"{Request.Scheme}://{Request.Host}/g/{Group.Slug}" + (Me is null ? "" : $"?via={Me.ShareCode}");
-        InviteText = $"Join {Group.Name} on RankMonkey. {ActiveStats} stat{(ActiveStats == 1 ? "" : "s")} so far. See where you stand.";
+        InviteText = Me is null
+            ? $"Join {Group.Name} on RankMonkey. {ActiveStats} stat{(ActiveStats == 1 ? "" : "s")} so far. See where you stand."
+            : $"I'm in {Group.Name} on RankMonkey. Join me and see where you stand. {Members.Count} of us so far.";
         return Page();
+    }
+
+    /// <summary>Admin: say this group is part of a bigger one, by pasting the bigger group's link.</summary>
+    public async Task<IActionResult> OnPostSetParent(string slug, string? parentLink)
+    {
+        if (!await Load(slug)) return NotFound();
+        if (!IsAdmin) return StatusCode(StatusCodes.Status403Forbidden);
+
+        var parentSlug = GroupLinks.ParseSlug(parentLink);
+        var parent = parentSlug is null ? null : await db.Groups.FirstOrDefaultAsync(g => g.Slug == parentSlug);
+        LinkError = parent is null
+            ? "Paste the link to the bigger group, like the one its members share."
+            : await GroupLinks.CheckLink(db, Group, parent);
+        if (LinkError is not null) return await Show();
+
+        Group.ParentGroupId = parent!.Id;
+        // Admins of both groups need no approval step.
+        Group.ParentApproved = visitor.Owns(parent);
+        Group.ParentLinkedAt = DateTime.UtcNow;
+        db.Events.Add(new Event { Name = "parent_linked", GroupId = Group.Id, DeviceId = visitor.DeviceId, At = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return Redirect($"/g/{Group.Slug}#links");
+    }
+
+    public async Task<IActionResult> OnPostUnlinkParent(string slug)
+    {
+        if (!await Load(slug)) return NotFound();
+        if (!IsAdmin) return StatusCode(StatusCodes.Status403Forbidden);
+        Group.ParentGroupId = null;
+        Group.ParentApproved = false;
+        Group.ParentLinkedAt = null;
+        await db.SaveChangesAsync();
+        return Redirect($"/g/{Group.Slug}#links");
+    }
+
+    /// <summary>Admin of the bigger group: list a smaller group as part of this one, or decline it.</summary>
+    public async Task<IActionResult> OnPostReviewChild(string slug, int childId, bool approve)
+    {
+        if (!await Load(slug)) return NotFound();
+        if (!IsAdmin) return StatusCode(StatusCodes.Status403Forbidden);
+        var child = await db.Groups.FirstOrDefaultAsync(g => g.Id == childId && g.ParentGroupId == Group.Id);
+        if (child is not null)
+        {
+            if (approve)
+            {
+                child.ParentApproved = true;
+            }
+            else
+            {
+                child.ParentGroupId = null;
+                child.ParentApproved = false;
+                child.ParentLinkedAt = null;
+            }
+            await db.SaveChangesAsync();
+        }
+        return Redirect($"/g/{Group.Slug}#links");
     }
 
     public async Task<IActionResult> OnPostLeave(string slug)

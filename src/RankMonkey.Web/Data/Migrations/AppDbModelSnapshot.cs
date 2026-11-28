@@ -102,6 +102,15 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<string>("OwnerUserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ParentApproved")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ParentGroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ParentLinkedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -111,6 +120,8 @@ namespace RankMonkey.Web.Data.Migrations
                     b.HasIndex("OwnerDeviceId");
 
                     b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("ParentGroupId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -272,6 +283,14 @@ namespace RankMonkey.Web.Data.Migrations
                         .HasForeignKey("StatId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Group", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Group", null)
+                        .WithMany()
+                        .HasForeignKey("ParentGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>

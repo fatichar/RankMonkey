@@ -1,12 +1,23 @@
 @page
 @model IndexModel
 
+<div class="home-grid">
 <section class="hero">
     <p class="eyebrow">For your crew, club or community</p>
     <h1 class="display xl">Where do you stand?</h1>
     <p class="lede">Start a group, pick the stats worth comparing, and drop one link in the chat. Everyone sees their rank in 30 seconds. No account needed.</p>
     <a class="btn primary wide" href="/new">Start a group</a>
 </section>
+
+<section class="how card">
+    <h2>How it works</h2>
+    <ol class="steps">
+        <li><span class="step-n">1</span><div><strong>Start a group.</strong> Pick a few stats, like longest plank or outreach events this year.</div></li>
+        <li><span class="step-n">2</span><div><strong>Add yours and share.</strong> One link in your group chat.</div></li>
+        <li><span class="step-n">3</span><div><strong>Everyone sees their rank.</strong> Add stats any time and the group comes back.</div></li>
+    </ol>
+</section>
+</div>
 
 @if (Model.Groups.Count > 0)
 {
@@ -28,12 +39,3 @@
         </ul>
     </section>
 }
-
-<section class="how">
-    <h2>How it works</h2>
-    <ol class="steps">
-        <li><span class="step-n">1</span><div><strong>Start a group.</strong> Pick a few stats, like longest plank or outreach events this year.</div></li>
-        <li><span class="step-n">2</span><div><strong>Add yours and share.</strong> One link in your group chat.</div></li>
-        <li><span class="step-n">3</span><div><strong>Everyone sees their rank.</strong> Add stats any time and the group comes back.</div></li>
-    </ol>
-</section>
