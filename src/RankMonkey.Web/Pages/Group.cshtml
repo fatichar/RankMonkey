@@ -181,6 +181,20 @@ else
 
 @if (Model.IsAdmin)
 {
+    <div class="card listing" id="listing">
+        <strong>@(Model.Group.IsPublic ? "Listed in Discover" : "Link only")</strong>
+        <p class="muted small">
+            @(Model.Group.IsPublic
+                ? "Anyone can find this group by searching and join it. Members' answers are visible to everyone who joins."
+                : "Only people with the link can find this group. List it so people searching for it can join.")
+        </p>
+        <form method="post" action="@self?handler=SetListed" class="inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="listed" value="@(Model.Group.IsPublic ? "false" : "true")" />
+            <button class="btn ghost" type="submit">@(Model.Group.IsPublic ? "Stop listing" : "List in Discover")</button>
+        </form>
+    </div>
+
     <details class="card members links" id="links" open="@(Model.LinkError is not null || Model.PendingChildren.Count > 0)">
         <summary>Bigger group@(Model.PendingChildren.Count > 0 ? $" · {Model.PendingChildren.Count} request{(Model.PendingChildren.Count == 1 ? "" : "s")}" : "")</summary>
 

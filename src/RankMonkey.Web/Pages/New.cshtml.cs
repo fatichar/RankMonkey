@@ -16,6 +16,8 @@ public class NewModel(AppDb db, Visitor visitor) : PageModel
     [BindProperty] public string? CustomName { get; set; }
     [BindProperty] public string? CustomUnit { get; set; }
     [BindProperty] public Direction CustomDirection { get; set; }
+    /// <summary>List the new group on the Discover page.</summary>
+    [BindProperty] public bool Listed { get; set; }
 
     public string? SourceName { get; private set; }
     public string? Error { get; private set; }
@@ -55,6 +57,7 @@ public class NewModel(AppDb db, Visitor visitor) : PageModel
             OwnerDeviceId = visitor.DeviceId,
             OwnerUserId = visitor.UserId,
             CreatedAt = now,
+            IsPublic = Listed,
             Stats = stats,
         };
         db.Groups.Add(group);

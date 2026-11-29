@@ -26,6 +26,14 @@
 
     <partial name="_StatPicker" model="Model.Picker" />
 
+    <label class="check card listed-check">
+        <input type="checkbox" name="Listed" value="true" checked="@Model.Listed" />
+        <span>
+            <strong>List it in Discover</strong>
+            <span class="muted small">People searching for it can find and join it. Leave this off to keep it to people with the link. You can change it later.</span>
+        </span>
+    </label>
+
     <button class="btn primary wide" type="submit">Create group</button>
     <p class="muted small">Next you'll add your own answer, then get a link for your group chat.</p>
 </form>

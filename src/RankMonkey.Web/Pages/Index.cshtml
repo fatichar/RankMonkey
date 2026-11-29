@@ -1,6 +1,42 @@
 @page
 @model IndexModel
 
+@if (Model.SampleGroups > 0)
+{
+    <a class="card suggest dev-hint" href="/dev/as">
+        <span class="suggest-icon" aria-hidden="true">→</span>
+        <span class="suggest-text">
+            <strong>@Model.SampleGroups sample groups are loaded, but this browser isn't in any of them</strong>
+            <span class="muted small">Development only. Pick a person to see the app as they would.</span>
+        </span>
+        <span class="btn primary">Browse as someone</span>
+    </a>
+}
+
+@if (Model.Groups.Count == 0)
+{
+
+    <section class="find-home">
+        <div class="find-head">
+            <h2>@(Model.ToJoinAreSuggestions ? "Groups for you" : Model.Groups.Count == 0 ? "Join a group" : "Popular groups")</h2>
+            <a class="small" href="/discover">See all</a>
+        </div>
+        <form method="get" action="/discover" class="search" role="search">
+            <input name="q" placeholder="Search your city, club or cause" aria-label="Search groups" autocomplete="off" />
+            <button class="btn ghost" type="submit">Search</button>
+        </form>
+        @if (Model.ToJoin.Count > 0)
+        {
+            <ul class="find-list">
+                @foreach (var c in Model.ToJoin)
+                {
+                    <partial name="_GroupCard" model="c" />
+                }
+            </ul>
+        }
+    </section>
+}
+
 <div class="home-grid">
 <section class="hero">
     <p class="eyebrow">For your crew, club or community</p>
@@ -37,5 +73,29 @@
                 </li>
             }
         </ul>
+    </section>
+}
+
+@if (Model.Groups.Count > 0)
+{
+
+    <section class="find-home">
+        <div class="find-head">
+            <h2>@(Model.ToJoinAreSuggestions ? "Groups for you" : Model.Groups.Count == 0 ? "Join a group" : "Popular groups")</h2>
+            <a class="small" href="/discover">See all</a>
+        </div>
+        <form method="get" action="/discover" class="search" role="search">
+            <input name="q" placeholder="Search your city, club or cause" aria-label="Search groups" autocomplete="off" />
+            <button class="btn ghost" type="submit">Search</button>
+        </form>
+        @if (Model.ToJoin.Count > 0)
+        {
+            <ul class="find-list">
+                @foreach (var c in Model.ToJoin)
+                {
+                    <partial name="_GroupCard" model="c" />
+                }
+            </ul>
+        }
     </section>
 }

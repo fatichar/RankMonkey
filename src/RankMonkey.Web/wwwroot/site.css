@@ -384,3 +384,40 @@ table.stats th { color: var(--muted); font-weight: 600; }
 .story { margin-top: 1rem; }
 .story-preview { margin: .8rem 0; display: flex; justify-content: center; }
 .story-preview img { width: 180px; height: auto; border-radius: 14px; box-shadow: var(--glow); }
+
+/* Dev: browse as */
+.personas .persona { gap: .5rem; min-height: 0; }
+.personas .persona .group-line { margin-bottom: .2rem; }
+.dev-switch { display: inline-block; margin: 0 16px 24px; font-size: .75rem; padding: .35em .8em; border-radius: 99px; background: var(--card-2); border: 1px dashed var(--muted); color: var(--muted); text-decoration: none; }
+
+/* Discover */
+.nav-link { color: var(--ink); text-decoration: none; font-weight: 600; font-size: .92rem; }
+.nav-link:hover { color: var(--acc-text); }
+.search { display: flex; gap: .5rem; margin: 1rem 0; }
+.search input { flex: 1; min-width: 0; }
+.find-home { margin-top: 1.4rem; }
+.find-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.find-head h2 { margin-bottom: .2rem; }
+.find-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
+.find-card { display: flex; align-items: center; gap: .8rem; padding: .8rem 1rem; transition: box-shadow .2s ease; }
+.find-card:hover { box-shadow: var(--glow); }
+.find-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: .8rem; color: var(--ink); text-decoration: none; }
+.find-text { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.find-stats { color: var(--muted); overflow-wrap: anywhere; }
+.find-join { flex: none; min-height: 40px; padding: .4em 1.1em; }
+.find-in { flex: none; }
+.find-start { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.4rem; }
+.listing { display: grid; gap: .3rem; justify-items: start; }
+.listing p { margin: 0 0 .4rem; }
+.listed-check { align-items: flex-start; }
+.listed-check > span { display: flex; flex-direction: column; gap: .2rem; }
+@media (min-width: 900px) {
+  .find-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  header.top nav { gap: 10px; }
+}
+@media (max-width: 600px) {
+  .suggest { flex-wrap: wrap; }
+  .suggest .btn { width: 100%; }
+}

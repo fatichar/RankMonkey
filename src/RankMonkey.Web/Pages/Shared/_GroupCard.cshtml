@@ -1,0 +1,32 @@
+@model Discovery.Card
+@{
+    var shown = Model.Stats.Take(3).ToList();
+    var more = Model.Stats.Count - shown.Count;
+}
+<li class="card find-card">
+    <a class="find-main" href="/g/@Model.Slug">
+        <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(Model.Name)</span>
+        <span class="find-text">
+            <strong>@Model.Name</strong>
+            <span class="muted small">
+                @Model.Members member@(Model.Members == 1 ? "" : "s")@(Model.ParentName is null ? "" : $" · part of {Model.ParentName}")
+            </span>
+            @if (shown.Count > 0)
+            {
+                <span class="small find-stats">@string.Join(" · ", shown)@(more > 0 ? $" · +{more} more" : "")</span>
+            }
+            @if (Model.Reason is not null)
+            {
+                <span class="small accent">@Model.Reason</span>
+            }
+        </span>
+    </a>
+    @if (Model.IsMember)
+    {
+        <span class="muted small find-in">You're in</span>
+    }
+    else
+    {
+        <a class="btn primary find-join" href="/g/@Model.Slug/join">Join</a>
+    }
+</li>

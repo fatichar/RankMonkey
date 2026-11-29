@@ -23,6 +23,12 @@ public class Group
     public bool ParentApproved { get; set; }
     public DateTime? ParentLinkedAt { get; set; }
 
+    /// <summary>
+    /// Listed on the Discover page so anyone can find and join it. Off by default:
+    /// a group is link-only until its admin chooses to list it.
+    /// </summary>
+    public bool IsPublic { get; set; }
+
     public List<Stat> Stats { get; set; } = [];
     public List<Member> Members { get; set; } = [];
 }
@@ -124,6 +130,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => x.OwnerDeviceId);
             e.HasIndex(x => x.OwnerUserId);
             e.Property(x => x.Name).HasMaxLength(60);
+            e.HasIndex(x => x.IsPublic);
             e.HasMany(x => x.Stats).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Members).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Group>().WithMany().HasForeignKey(x => x.ParentGroupId).OnDelete(DeleteBehavior.SetNull);

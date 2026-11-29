@@ -1,0 +1,67 @@
+@page "/discover"
+@model DiscoverModel
+
+<p class="eyebrow">Discover</p>
+<h1 class="display">Find a group</h1>
+<p class="lede">Search for your city, club or cause. Only groups whose admins chose to be listed appear here.</p>
+
+<form method="get" action="/discover" class="search" role="search">
+    <input name="q" value="@Model.Q" placeholder="Pune, runners, Tarana…" aria-label="Search groups" autocomplete="off" />
+    <button class="btn primary" type="submit">Search</button>
+</form>
+
+@if (Model.Searched)
+{
+    <h2>@(Model.Results.Count == 0 ? $"No groups match \"{Model.Q}\"" : $"Groups matching \"{Model.Q}\"")</h2>
+    @if (Model.Results.Count == 0)
+    {
+        <p class="muted">Try a shorter word, or start the group yourself and invite people.</p>
+        <a class="btn ghost" href="/new">Start a group</a>
+    }
+    else
+    {
+        <ul class="find-list">
+            @foreach (var c in Model.Results)
+            {
+                <partial name="_GroupCard" model="c" />
+            }
+        </ul>
+    }
+    <p><a href="/discover">Back to all groups</a></p>
+}
+else
+{
+    @if (Model.Suggested.Count > 0)
+    {
+        <h2>Suggested for you</h2>
+        <ul class="find-list">
+            @foreach (var c in Model.Suggested)
+            {
+                <partial name="_GroupCard" model="c" />
+            }
+        </ul>
+    }
+
+    <h2>Popular groups</h2>
+    @if (Model.Popular.Count == 0)
+    {
+        <p class="muted">No listed groups yet. Start one and list it so others can find it.</p>
+    }
+    else
+    {
+        <ul class="find-list">
+            @foreach (var c in Model.Popular)
+            {
+                <partial name="_GroupCard" model="c" />
+            }
+        </ul>
+    }
+
+    <div class="card find-start">
+        <div>
+            <strong>Can't find yours?</strong>
+            <div class="muted small">Start it in a minute and share the link in your group chat.</div>
+        </div>
+        <a class="btn ghost" href="/new">Start a group</a>
+    </div>
+}

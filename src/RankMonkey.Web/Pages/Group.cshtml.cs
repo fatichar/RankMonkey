@@ -114,6 +114,17 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
         return Redirect($"/g/{Group.Slug}#links");
     }
 
+    /// <summary>Admin: list the group on the Discover page, or make it link-only again.</summary>
+    public async Task<IActionResult> OnPostSetListed(string slug, bool listed)
+    {
+        if (!await Load(slug)) return NotFound();
+        if (!IsAdmin) return StatusCode(StatusCodes.Status403Forbidden);
+        Group.IsPublic = listed;
+        db.Events.Add(new Event { Name = listed ? "group_listed" : "group_unlisted", GroupId = Group.Id, DeviceId = visitor.DeviceId, At = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return Redirect($"/g/{Group.Slug}#listing");
+    }
+
     public async Task<IActionResult> OnPostUnlinkParent(string slug)
     {
         if (!await Load(slug)) return NotFound();

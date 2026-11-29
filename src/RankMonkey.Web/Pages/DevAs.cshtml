@@ -1,0 +1,42 @@
+@page "/dev/as"
+@model DevAsModel
+
+<p class="eyebrow">Development only</p>
+<h1 class="display">Browse as someone</h1>
+<p class="lede">
+    Switches this browser to a seeded person's device.
+    @(Model.CurrentName is null ? "You're currently nobody in the sample data." : $"You're currently {Model.CurrentName}.")
+</p>
+
+<div class="tiles personas">
+    @foreach (var p in Model.Personas)
+    {
+        <a class="card tile persona @(p.Persona.DeviceId == Model.CurrentDevice ? "hot-edge" : null)" href="/dev/as/@p.Persona.DeviceId">
+            <span class="group-line">
+                <span class="avatar a@(Avatar.Hue(p.Persona.Name))" aria-hidden="true">@Avatar.Initials(p.Persona.Name)</span>
+                <strong>@p.Persona.Name</strong>
+            </span>
+            <span class="muted small">@p.Persona.About</span>
+            @if (p.Groups.Count > 0)
+            {
+                <span class="small accent">@string.Join(" · ", p.Groups)</span>
+            }
+        </a>
+    }
+</div>
+
+<h2>Everyone else</h2>
+<ul class="more">
+    @foreach (var p in Model.Others)
+    {
+        <li>
+            <a class="card tile-row" href="/dev/as/@p.DeviceId">
+                <span class="group-line">
+                    <span class="avatar a@(Avatar.Hue(p.Name))" aria-hidden="true">@Avatar.Initials(p.Name)</span>
+                    <strong>@p.Name</strong>
+                </span>
+                <span class="muted small">@p.Groups groups · @p.Answers answers</span>
+            </a>
+        </li>
+    }
+</ul>

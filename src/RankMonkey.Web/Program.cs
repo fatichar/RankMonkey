@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Visitor>();
+builder.Services.AddScoped<Discovery>();
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=rankmonkey.db"));
 
@@ -53,7 +54,17 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<AppDb>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+    db.Database.Migrate();
+
+    // dotnet run -- --seed : replace all groups with sample data (Development only).
+    if (args.Contains("--seed"))
+    {
+        if (!app.Environment.IsDevelopment())
+            throw new InvalidOperationException("--seed only runs in Development. It deletes every group.");
+        await DevSeed.Run(db);
+        app.Logger.LogInformation("Seeded sample data. Open /dev/as to browse as someone.");
+    }
 }
 
 if (!app.Environment.IsDevelopment())
@@ -70,6 +81,23 @@ app.UseAuthorization();
 app.Use(Visitor.EnsureDevice);
 
 app.MapRazorPages();
+
+if (app.Environment.IsDevelopment())
+{
+    // Browse as any seeded person by switching this browser's device cookie.
+    app.MapGet("/dev/as/{device}", async (string device, string? to, HttpContext ctx, AppDb db) =>
+    {
+        if (device.Length != 32 || !device.All(char.IsAsciiHexDigit)) return Results.BadRequest();
+        await ctx.SignOutAsync();
+        ctx.Response.Cookies.Append(Visitor.CookieName, device, new CookieOptions
+        {
+            HttpOnly = true, IsEssential = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(365),
+        });
+        var persona = DevSeed.Personas.FirstOrDefault(p => p.DeviceId == device);
+        var start = persona is null ? null : await DevSeed.StartUrl(db, persona);
+        return Results.Redirect(SafeReturnUrl(to ?? start ?? "/"));
+    });
+}
 
 static string SafeReturnUrl(string? url) =>
     !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\") ? url : "/";
