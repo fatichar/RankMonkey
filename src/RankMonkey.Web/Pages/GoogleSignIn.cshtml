@@ -1,0 +1,20 @@
+@page "/signin/google"
+@model GoogleSignInModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<div class="narrow">
+    <h1 class="display">Sign in</h1>
+    <p class="lede">Keep your groups and answers when you switch devices.</p>
+    <form method="post" asp-page="/GoogleSignIn" id="google-signin"
+          data-api-key="@Model.Config.ApiKey" data-auth-domain="@Model.Config.AuthDomain"
+          data-project-id="@Model.Config.ProjectId">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <button type="submit" class="btn" disabled>Continue with Google</button>
+        <p id="google-signin-status" role="status"></p>
+    </form>
+    <noscript><p>Enable JavaScript to sign in with Google.</p></noscript>
+    <a href="@Model.ReturnUrl">Continue as a guest</a>
+</div>
+<script type="module" src="~/google-signin.js" asp-append-version="true"></script>

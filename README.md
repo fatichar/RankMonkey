@@ -32,7 +32,8 @@ Set these with `dotnet user-secrets` locally or environment variables in product
 
 | Setting | Purpose |
 |---|---|
-| `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` | Turns on "Continue with Google". Register `/signin-google` as the redirect URI. Without these the app is guest-only. |
+| `Authentication:Firebase:ApiKey`, `Authentication:Firebase:AuthDomain`, `Authentication:Firebase:ProjectId` | Turns on Google sign-in through Firebase. Enable the Google provider in Firebase Authentication and add the site's hostname to Authorized domains. |
+| `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` | Enables direct Google OAuth when Firebase is unconfigured. Register `/signin-google` as the redirect URI. |
 | `Admin:Key` | Turns on the stats page at `/stats?key=<key>`. |
 | `ConnectionStrings:Default` | SQLite connection string. Defaults to `Data Source=rankmonkey.db`. |
 

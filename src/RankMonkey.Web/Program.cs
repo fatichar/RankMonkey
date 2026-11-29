@@ -3,7 +3,11 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using RankMonkey.Web.Data;
 using RankMonkey.Web.Services;
 
@@ -16,10 +20,16 @@ builder.Services.AddScoped<Discovery>();
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=rankmonkey.db"));
 
-// Google sign-in is optional: without credentials the app runs guest-only.
+// Google sign-in is optional. A Firebase web configuration takes precedence.
 var google = builder.Configuration.GetSection("Authentication:Google");
 var googleEnabled = !string.IsNullOrWhiteSpace(google["ClientId"]) && !string.IsNullOrWhiteSpace(google["ClientSecret"]);
-builder.Services.AddSingleton(new AuthFlags(googleEnabled));
+var firebaseConfig = builder.Configuration.GetSection("Authentication:Firebase");
+var firebase = firebaseConfig["ApiKey"] is { Length: > 0 } apiKey &&
+    firebaseConfig["AuthDomain"] is { Length: > 0 } authDomain &&
+    firebaseConfig["ProjectId"] is { Length: > 0 } projectId
+        ? new FirebaseGoogle(apiKey, authDomain, projectId)
+        : null;
+builder.Services.AddSingleton(new AuthFlags(googleEnabled, firebase));
 
 var auth = builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -35,6 +45,28 @@ if (googleEnabled)
     {
         o.ClientId = google["ClientId"]!;
         o.ClientSecret = google["ClientSecret"]!;
+    });
+}
+if (firebase is not null)
+{
+    var issuer = $"https://securetoken.google.com/{firebase.ProjectId}";
+    auth.AddJwtBearer(FirebaseGoogle.Scheme, options =>
+    {
+        options.Authority = issuer;
+        options.Audience = firebase.ProjectId;
+        options.MapInboundClaims = false;
+        options.SaveToken = false;
+        options.TokenValidationParameters.ValidIssuer = issuer;
+        options.TokenValidationParameters.ValidateIssuerSigningKey = true;
+        options.TokenValidationParameters.ValidAlgorithms = [SecurityAlgorithms.RsaSha256];
+        options.TokenValidationParameters.TryAllIssuerSigningKeys = false;
+        options.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
+        options.Events.OnTokenValidated = context =>
+        {
+            if (context.SecurityToken is JsonWebToken token)
+                context.HttpContext.Features.Set(new FirebaseTokenFeature(token));
+            return Task.CompletedTask;
+        };
     });
 }
 
@@ -95,50 +127,32 @@ if (app.Environment.IsDevelopment())
         });
         var persona = DevSeed.Personas.FirstOrDefault(p => p.DeviceId == device);
         var start = persona is null ? null : await DevSeed.StartUrl(db, persona);
-        return Results.Redirect(SafeReturnUrl(to ?? start ?? "/"));
+        return Results.Redirect(SignInCompletion.SafeReturnUrl(to ?? start ?? "/"));
     });
 }
 
-static string SafeReturnUrl(string? url) =>
-    !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\") ? url : "/";
-
 app.MapGet("/signin", (string? returnUrl, AuthFlags flags) =>
-    flags.GoogleEnabled
-        ? Results.Challenge(
-            new AuthenticationProperties { RedirectUri = "/signin/done?returnUrl=" + Uri.EscapeDataString(SafeReturnUrl(returnUrl)) },
-            [GoogleDefaults.AuthenticationScheme])
-        : Results.Redirect("/"));
+{
+    var destination = SignInCompletion.SafeReturnUrl(returnUrl);
+    if (flags.Firebase is not null)
+        return Results.Redirect(QueryHelpers.AddQueryString("/signin/google", "returnUrl", destination));
+    if (flags.GoogleOAuthEnabled)
+        return Results.Challenge(
+            new AuthenticationProperties { RedirectUri = QueryHelpers.AddQueryString("/signin/done", "returnUrl", destination) },
+            [GoogleDefaults.AuthenticationScheme]);
+    return Results.Redirect("/");
+});
 
 // After Google returns: remember the user and attach what this device did as a guest.
 // Signing in never changes who can see an entry; it only makes it yours to keep.
-app.MapGet("/signin/done", async (string? returnUrl, HttpContext ctx, AppDb db, Visitor visitor) =>
+app.MapGet("/signin/done", async (string? returnUrl, HttpContext ctx, AppDb db, Visitor visitor, AuthFlags flags) =>
 {
     var userId = visitor.UserId;
-    if (userId is null) return Results.Redirect("/");
+    if (!flags.GoogleOAuthEnabled || userId is null) return Results.Redirect("/");
 
-    var now = DateTime.UtcNow;
-    var user = await db.Users.FindAsync(userId);
-    if (user is null)
-    {
-        user = new User { Id = userId, CreatedAt = now };
-        db.Users.Add(user);
-    }
-    user.Email = ctx.User.FindFirstValue(ClaimTypes.Email);
-    user.Name = ctx.User.FindFirstValue(ClaimTypes.Name);
-
-    var device = visitor.DeviceId;
-    var alreadyIn = await db.Members.Where(m => m.UserId == userId).Select(m => m.GroupId).ToListAsync();
-    var guestMembers = await db.Members.Where(m => m.DeviceId == device && m.UserId == null).ToListAsync();
-    foreach (var member in guestMembers.Where(m => !alreadyIn.Contains(m.GroupId)))
-        member.UserId = userId;
-
-    var guestGroups = await db.Groups.Where(g => g.OwnerDeviceId == device && g.OwnerUserId == null).ToListAsync();
-    foreach (var group in guestGroups)
-        group.OwnerUserId = userId;
-
-    db.Events.Add(new Event { Name = "signin", DeviceId = device, At = now });
-    await db.SaveChangesAsync();
-    return Results.Redirect(SafeReturnUrl(returnUrl));
+    await SignInCompletion.AttachGuestAsync(db, visitor.DeviceId, userId,
+        ctx.User.FindFirstValue(ClaimTypes.Email), ctx.User.FindFirstValue(ClaimTypes.Name), ctx.RequestAborted);
+    return Results.Redirect(SignInCompletion.SafeReturnUrl(returnUrl));
 });
 
 // Client-side events: share-button clicks and the install prompt.

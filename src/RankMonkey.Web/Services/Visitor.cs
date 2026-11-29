@@ -1,11 +1,22 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using Microsoft.IdentityModel.JsonWebTokens;
 using RankMonkey.Web.Data;
 
 namespace RankMonkey.Web.Services;
 
 /// <summary>Whether Google sign-in is configured for this deployment.</summary>
-public record AuthFlags(bool GoogleEnabled);
+public record AuthFlags(bool GoogleOAuthEnabled, FirebaseGoogle? Firebase)
+{
+    public bool GoogleEnabled => GoogleOAuthEnabled || Firebase is not null;
+}
+
+public record FirebaseGoogle(string ApiKey, string AuthDomain, string ProjectId)
+{
+    public const string Scheme = "FirebaseGoogle";
+}
+
+internal sealed record FirebaseTokenFeature(JsonWebToken Token);
 
 /// <summary>
 /// Who is making this request: always a device (a random id in a cookie, so
