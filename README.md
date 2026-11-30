@@ -54,6 +54,8 @@ A group can link to a **parent** group (Baner Vegans → Pune Vegans → Maharas
 
 Groups are link-only by default. An admin can **list** a group (when starting it, or later from the group page) so it appears on `/discover`, where people search by name (a search for "Pune" also finds groups that are part of Pune Vegans) and see suggestions: bigger groups above theirs and listed groups their fellow members are in. The home page shows the same suggestions, or popular groups for someone in none.
 
+Group admins choose whether anyone who finds the group can join immediately or needs approval. Anyone can join immediately by default. When approval is required, the **Joining** section on the group page lets the admin approve or decline requests. Members keep their access when the admin changes the setting.
+
 Share links carry the sharer's code (`?via=`), so the person who opens one sees who invited them. The stat page can also draw a 1080×1920 picture of your rank (`wwwroot/story.js`) for WhatsApp status or an Instagram story: phones get the share sheet, desktops a download.
 
 ## Install as an app
@@ -69,3 +71,9 @@ After changing an entity, add a migration:
 ```bash
 dotnet ef migrations add <Name> --project src/RankMonkey.Web -o Data/Migrations
 ```
+
+## Deployment
+
+Pushes to `fresh` run **Build and Deploy to VPS**. The workflow runs the Release tests, checks the migration snapshot, and smoke-tests the published app against SQLite before deploying to rankmonkey.in.
+
+The GitHub `Prod` environment is restricted to `fresh`. It stores the deployment SSH key and pinned VPS host key. The VPS restricts that SSH account to the installed copy of `deploy/rankmonkey-release.sh`, which backs up SQLite before restarting the service. The site's Nginx configuration serves a maintenance response until the release passes its health check. To change the release helper itself, install the reviewed script on the VPS as `/usr/local/sbin/rankmonkey-release`.

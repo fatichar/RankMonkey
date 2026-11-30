@@ -114,6 +114,9 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<DateTime?>("ParentLinkedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("RequiresJoinApproval")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -132,6 +135,47 @@ namespace RankMonkey.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Groups");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.JoinRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Via")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GroupId", "DeviceId")
+                        .IsUnique();
+
+                    b.HasIndex("GroupId", "UserId")
+                        .IsUnique()
+                        .HasFilter("UserId IS NOT NULL");
+
+                    b.ToTable("JoinRequests");
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>
@@ -296,6 +340,15 @@ namespace RankMonkey.Web.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ParentGroupId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.JoinRequest", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.Member", b =>

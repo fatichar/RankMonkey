@@ -26,6 +26,7 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
     public string InviteText { get; private set; } = "";
 
     public record ChildGroup(int Id, string Slug, string Name, int Members);
+    public record Applicant(int Id, string Nickname);
 
     /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
     public Member? Inviter { get; private set; }
@@ -34,6 +35,8 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
     public List<ChildGroup> Children { get; private set; } = [];
     public List<ChildGroup> PendingChildren { get; private set; } = [];
     public string? LinkError { get; private set; }
+    public bool JoinPending { get; private set; }
+    public List<Applicant> Applicants { get; private set; } = [];
 
     public async Task<IActionResult> OnGet(string slug)
     {
@@ -45,6 +48,15 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
     {
         if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
         if (Me is null && Via is not null) Inviter = Members.FirstOrDefault(m => m.ShareCode == Via);
+        if (Me is null && !IsAdmin && Group.RequiresJoinApproval)
+            JoinPending = await JoinRequests.ForVisitor(db, Group.Id, visitor).AnyAsync();
+
+        if (IsAdmin)
+        {
+            Applicants = await db.JoinRequests.Where(r => r.GroupId == Group.Id)
+                .OrderBy(r => r.RequestedAt).ThenBy(r => r.Id).Take(50)
+                .Select(r => new Applicant(r.Id, r.Nickname)).ToListAsync();
+        }
 
         if (Group.ParentGroupId is { } parentId) Parent = await db.Groups.FirstOrDefaultAsync(g => g.Id == parentId);
         if (Me is not null) JoinSuggestion = await GroupLinks.NextParentToJoin(db, Group, visitor);
@@ -123,6 +135,61 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
         db.Events.Add(new Event { Name = listed ? "group_listed" : "group_unlisted", GroupId = Group.Id, DeviceId = visitor.DeviceId, At = DateTime.UtcNow });
         await db.SaveChangesAsync();
         return Redirect($"/g/{Group.Slug}#listing");
+    }
+
+    public async Task<IActionResult> OnPostSetJoinPolicy(string slug, bool? requiresApproval, CancellationToken cancellationToken)
+    {
+        var group = await db.Groups.FirstOrDefaultAsync(g => g.Slug == slug, cancellationToken);
+        if (group is null) return NotFound();
+        if (!visitor.Owns(group)) return StatusCode(StatusCodes.Status403Forbidden);
+        if (requiresApproval is null) return BadRequest();
+
+        group.RequiresJoinApproval = requiresApproval.Value;
+        await db.SaveChangesAsync(cancellationToken);
+        return Redirect($"/g/{group.Slug}?joinSettings#join-settings");
+    }
+
+    public async Task<IActionResult> OnPostReviewJoin(string slug, int requestId, bool? approve, CancellationToken cancellationToken)
+    {
+        if (approve is null) return BadRequest();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var group = await db.Groups.FirstOrDefaultAsync(g => g.Slug == slug, cancellationToken);
+        if (group is null) return NotFound();
+        if (!visitor.Owns(group)) return StatusCode(StatusCodes.Status403Forbidden);
+
+        var request = await db.JoinRequests.FirstOrDefaultAsync(r => r.Id == requestId && r.GroupId == group.Id, cancellationToken);
+        if (request is null) return Redirect($"/g/{group.Slug}?joinSettings#join-settings");
+
+        if (approve.Value)
+        {
+            var member = await db.Members.FirstOrDefaultAsync(m => m.GroupId == group.Id &&
+                (m.DeviceId == request.DeviceId || (request.UserId != null && m.UserId == request.UserId)), cancellationToken);
+            if (member is null)
+            {
+                var now = DateTime.UtcNow;
+                db.Members.Add(new Member
+                {
+                    GroupId = group.Id,
+                    DeviceId = request.DeviceId,
+                    UserId = request.UserId,
+                    Nickname = request.Nickname,
+                    ShareCode = Visitor.NewCode(6),
+                    Via = request.Via,
+                    JoinedAt = now,
+                });
+                db.Events.Add(new Event { Name = "join", GroupId = group.Id, DeviceId = request.DeviceId, Via = request.Via, At = now });
+            }
+            else if (member.UserId is not null && member.UserId != request.UserId)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, "This browser is already used by another member.");
+            }
+        }
+
+        db.JoinRequests.Remove(request);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Redirect($"/g/{group.Slug}?joinSettings#join-settings");
     }
 
     public async Task<IActionResult> OnPostUnlinkParent(string slug)

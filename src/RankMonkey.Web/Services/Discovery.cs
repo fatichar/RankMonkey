@@ -12,7 +12,7 @@ public class Discovery(AppDb db, Visitor visitor)
 {
     public record Card(
         string Slug, string Name, int Members, IReadOnlyList<string> Stats, string? ParentName,
-        bool IsMember, string? Reason);
+        bool IsMember, bool RequiresJoinApproval, string? Reason);
 
     /// <summary>
     /// Groups whose name matches, or whose bigger group's name matches (so "Pune" finds
@@ -109,7 +109,7 @@ public class Discovery(AppDb db, Visitor visitor)
             .Where(g => ids.Contains(g.Id))
             .Select(g => new
             {
-                g.Id, g.Slug, g.Name,
+                g.Id, g.Slug, g.Name, g.RequiresJoinApproval,
                 Members = g.Members.Count,
                 Stats = g.Stats.Where(s => s.ArchivedAt == null).OrderBy(s => s.Position).Select(s => s.Name).ToList(),
                 Parent = db.Groups.Where(p => p.Id == g.ParentGroupId && g.ParentApproved).Select(p => p.Name).FirstOrDefault(),
@@ -121,7 +121,7 @@ public class Discovery(AppDb db, Visitor visitor)
             .Select(p =>
             {
                 var r = byId[p.Id];
-                return new Card(r.Slug, r.Name, r.Members, r.Stats, r.Parent, mine.Contains(r.Id), p.Reason);
+                return new Card(r.Slug, r.Name, r.Members, r.Stats, r.Parent, mine.Contains(r.Id), r.RequiresJoinApproval, p.Reason);
             })
             .ToList();
     }

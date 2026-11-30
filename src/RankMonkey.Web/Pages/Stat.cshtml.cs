@@ -45,6 +45,7 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
     public async Task<IActionResult> OnGet(string slug, int id)
     {
         if (!await Load(slug, id)) return NotFound();
+        if (NeedsJoinApproval) return RedirectToPage("/Join", new { slug, Via });
 
         if (!visitor.LooksLikeBot)
         {
@@ -58,9 +59,12 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAnswer(string slug, int id)
+    public async Task<IActionResult> OnPostAnswer(string slug, int id, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await Load(slug, id)) return NotFound();
+        if (NeedsJoinApproval || (Me is null && Members.Any(m => m.DeviceId == visitor.DeviceId)))
+            return RedirectToPage("/Join", new { slug, Via });
 
         if (Me is null)
         {
@@ -121,17 +125,22 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
             MyAnswer.Value = value;
             MyAnswer.UpdatedAt = now;
         }
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
 
         // Past values are kept so we can show personal progress later.
         db.ValueHistory.Add(new ValueHistory { MemberId = Me.Id, StatId = Stat.Id, Value = value, At = now });
-        if (joined) db.Events.Add(new Event { Name = "join", GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now });
+        if (joined)
+        {
+            await JoinRequests.ForVisitor(db, Group.Id, visitor).ExecuteDeleteAsync(cancellationToken);
+            db.Events.Add(new Event { Name = "join", GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now });
+        }
         db.Events.Add(new Event
         {
             Name = isNewAnswer ? "answer" : "answer_updated",
             GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now,
         });
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Redirect($"/g/{Group.Slug}/s/{Stat.Id}");
     }
@@ -172,6 +181,8 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         ViewData["OgDescription"] = "See where you stand in your group. Takes 30 seconds, no account needed.";
         return true;
     }
+
+    private bool NeedsJoinApproval => Group.RequiresJoinApproval && Me is null && !IsAdmin;
 
     private async Task Prefill()
     {

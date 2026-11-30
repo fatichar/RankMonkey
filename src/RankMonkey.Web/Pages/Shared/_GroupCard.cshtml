@@ -27,6 +27,6 @@
     }
     else
     {
-        <a class="btn primary find-join" href="/g/@Model.Slug/join">Join</a>
+        <a class="btn primary find-join" href="/g/@Model.Slug/join">@(Model.RequiresJoinApproval ? "Request to join" : "Join")</a>
     }
 </li>

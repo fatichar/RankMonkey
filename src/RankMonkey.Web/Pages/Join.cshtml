@@ -4,44 +4,61 @@
 <div class="narrow">
     <a class="crumb" href="/g/@Model.Group.Slug">@Model.Group.Name</a>
     <p class="eyebrow">@(Model.FromName is null ? "Join a group" : $"From {Model.FromName}")</p>
-    <h1 class="display">Join @Model.Group.Name</h1>
-    <p class="lede">
-        @Model.MemberCount member@(Model.MemberCount == 1 ? "" : "s") so far.
-        @(Model.FromName is null ? "See where you stand." : $"See how you compare beyond {Model.FromName}.")
-    </p>
-
-    @if (Model.Error is not null)
+    @if (Model.IsPending)
     {
-        <p class="alert" role="alert">@Model.Error</p>
+        <h1 class="display">Request sent</h1>
+        <p class="lede">Your request to join @Model.Group.Name is waiting for the group admin to approve it.</p>
+        <a class="btn ghost" href="/g/@Model.Group.Slug">Back to the group</a>
     }
+    else
+    {
+        <h1 class="display">Join @Model.Group.Name</h1>
+        <p class="lede">
+            @Model.MemberCount member@(Model.MemberCount == 1 ? "" : "s") so far.
+            @(Model.FromName is null ? "See where you stand." : $"See how you compare beyond {Model.FromName}.")
+        </p>
 
-    <form method="post" class="stack">
-        <input type="hidden" name="From" value="@Model.From" />
-        <input type="hidden" name="Via" value="@Model.Via" />
-
-        <label class="field">
-            <span>Your name</span>
-            <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="name" placeholder="Priya Sharma" />
-            <small>Use the name people here know you by.</small>
-        </label>
-
-        @if (Model.Offers.Count > 0)
+        @if (Model.Error is not null)
         {
-            <fieldset class="card reuse">
-                <legend>Bring your answers?</legend>
-                <p class="muted small">You've answered these in other groups. Ticked ones are added here, and everyone in @Model.Group.Name will see them.</p>
-                @foreach (var o in Model.Offers)
-                {
-                    <label class="check reuse-row">
-                        <input type="checkbox" name="bring" value="@o.Stat.Id" checked />
-                        <span class="reuse-name">@o.Stat.Name <span class="muted small">from @o.FromGroup</span></span>
-                        <strong>@o.Display</strong>
-                    </label>
-                }
-            </fieldset>
+            <p class="alert" role="alert">@Model.Error</p>
         }
 
-        <button class="btn primary wide" type="submit">Join @Model.Group.Name</button>
-        <p class="muted small">No account needed. You can remove your answers or leave the group any time.</p>
-    </form>
+        <form method="post" class="stack">
+            <input type="hidden" name="From" value="@Model.From" />
+            <input type="hidden" name="Via" value="@Model.Via" />
+
+            <label class="field">
+                <span>Your name</span>
+                <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="name" placeholder="Priya Sharma" />
+                <small>Use the name people here know you by.</small>
+            </label>
+
+            @if (Model.Offers.Count > 0)
+            {
+                <fieldset class="card reuse">
+                    <legend>Bring your answers?</legend>
+                    <p class="muted small">You've answered these in other groups. Ticked ones are added here, and everyone in @Model.Group.Name will see them.</p>
+                    @foreach (var o in Model.Offers)
+                    {
+                        <label class="check reuse-row">
+                            <input type="checkbox" name="bring" value="@o.Stat.Id" checked />
+                            <span class="reuse-name">@o.Stat.Name <span class="muted small">from @o.FromGroup</span></span>
+                            <strong>@o.Display</strong>
+                        </label>
+                    }
+                </fieldset>
+            }
+
+            @if (Model.RequiresApproval)
+            {
+                <button class="btn primary wide" type="submit">Request to join</button>
+                <p class="muted small">The group admin will review your request before you can add answers. No account needed.</p>
+            }
+            else
+            {
+                <button class="btn primary wide" type="submit">Join @Model.Group.Name</button>
+                <p class="muted small">No account needed. You can remove your answers or leave the group any time.</p>
+            }
+        </form>
+    }
 </div>

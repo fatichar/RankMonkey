@@ -18,6 +18,7 @@ public class NewModel(AppDb db, Visitor visitor) : PageModel
     [BindProperty] public Direction CustomDirection { get; set; }
     /// <summary>List the new group on the Discover page.</summary>
     [BindProperty] public bool Listed { get; set; }
+    [BindProperty] public bool RequiresJoinApproval { get; set; }
 
     public string? SourceName { get; private set; }
     public string? Error { get; private set; }
@@ -58,6 +59,7 @@ public class NewModel(AppDb db, Visitor visitor) : PageModel
             OwnerUserId = visitor.UserId,
             CreatedAt = now,
             IsPublic = Listed,
+            RequiresJoinApproval = RequiresJoinApproval,
             Stats = stats,
         };
         db.Groups.Add(group);

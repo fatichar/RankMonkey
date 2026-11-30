@@ -69,11 +69,14 @@
                     <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="name" placeholder="Priya Sharma" />
                     <small>Use the name @Model.Group.Name knows you by, so everyone can tell who they're up against.</small>
                 </label>
-                <p class="muted small">Anyone with the link sees your answer under this name. No account needed, and you can remove it any time.</p>
+                <p class="muted small">
+                    @(Model.Group.RequiresJoinApproval ? "Group members can see your answer under this name." : "Anyone with the link can join and see your answer under this name.")
+                    No account needed. You can remove it any time.
+                </p>
             }
             else
             {
-                <p class="muted small">Answering as <strong>@Model.Me.Nickname</strong>. Anyone with the link sees your answer.</p>
+                <p class="muted small">Answering as <strong>@Model.Me.Nickname</strong>. @(Model.Group.RequiresJoinApproval ? "Group members can see your answer." : "Anyone with the link can join and see your answer.")</p>
             }
 
             <button class="btn primary wide" type="submit">

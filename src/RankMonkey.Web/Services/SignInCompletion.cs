@@ -30,6 +30,19 @@ public static class SignInCompletion
         foreach (var member in guestMembers.Where(m => !alreadyIn.Contains(m.GroupId)))
             member.UserId = userId;
 
+        var memberGroups = alreadyIn.Concat(guestMembers.Select(m => m.GroupId)).ToHashSet();
+        var requests = await db.JoinRequests
+            .Where(r => r.UserId == userId || (r.DeviceId == device && r.UserId == null))
+            .ToListAsync(cancellationToken);
+        var accountRequests = requests.Where(r => r.UserId == userId).Select(r => r.GroupId).ToHashSet();
+        foreach (var request in requests)
+        {
+            if (memberGroups.Contains(request.GroupId) || (request.UserId is null && accountRequests.Contains(request.GroupId)))
+                db.JoinRequests.Remove(request);
+            else if (request.UserId is null)
+                request.UserId = userId;
+        }
+
         var guestGroups = await db.Groups.Where(g => g.OwnerDeviceId == device && g.OwnerUserId == null)
             .ToListAsync(cancellationToken);
         foreach (var group in guestGroups)

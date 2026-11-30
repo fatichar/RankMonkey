@@ -30,8 +30,16 @@
         <input type="checkbox" name="Listed" value="true" checked="@Model.Listed" />
         <span>
             <strong>List it in Discover</strong>
-            <span class="muted small">People searching for it can find and join it. Leave this off to keep it to people with the link. You can change it later.</span>
+            <span class="muted small">People can find the group through search. Leave this off to keep it to people with the link.</span>
         </span>
+    </label>
+
+    <label class="field">
+        <span>Who can join?</span>
+        <select asp-for="RequiresJoinApproval">
+            <option value="false">Anyone who finds the group</option>
+            <option value="true">People you approve</option>
+        </select>
     </label>
 
     <button class="btn primary wide" type="submit">Create group</button>

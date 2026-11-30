@@ -21,11 +21,23 @@
 {
     <div class="card invited">
         <span class="avatar a@(Avatar.Hue(Model.Inviter.Nickname))" aria-hidden="true">@Avatar.Initials(Model.Inviter.Nickname)</span>
-        <div><strong>@Model.Inviter.Nickname invited you</strong><div class="muted small">Pick a stat below, or join first.</div></div>
+        <div><strong>@Model.Inviter.Nickname invited you</strong></div>
     </div>
 }
 
-@if (Model.Me is null)
+@if (Model.Me is null && !Model.IsAdmin && Model.Group.RequiresJoinApproval)
+{
+    @if (Model.JoinPending)
+    {
+        <p class="lede" role="status">Your request to join is waiting for approval.</p>
+    }
+    else
+    {
+        <p class="lede">The group admin approves new members.</p>
+        <a class="btn primary" href="@self/join@via">Request to join</a>
+    }
+}
+else if (Model.Me is null)
 {
     <p class="lede">Pick any stat, add your number and see where you stand. Takes 30 seconds, no account needed.</p>
     <a class="btn ghost" href="@self/join@via">Join without answering yet</a>
@@ -45,7 +57,7 @@ else
             <strong>@sug.Via.Name is part of @sug.Group.Name</strong>
             <span class="muted small">@sug.Members member@(sug.Members == 1 ? "" : "s"). See how you compare in the bigger group.</span>
         </span>
-        <span class="btn primary">Join</span>
+        <span class="btn primary">@(sug.Group.RequiresJoinApproval ? "Request to join" : "Join")</span>
     </a>
 }
 
@@ -90,7 +102,10 @@ else
                         else
                         {
                             <span class="tile-num">@t.Answered in</span>
-                            <span class="hot small">@(t.Answered == 0 ? "Be first" : "Add yours")</span>
+                            @if (!Model.Group.RequiresJoinApproval || Model.Me is not null || Model.IsAdmin)
+                            {
+                                <span class="hot small">@(t.Answered == 0 ? "Be first" : "Add yours")</span>
+                            }
                         }
                     </a>
                 </div>
@@ -185,8 +200,8 @@ else
         <strong>@(Model.Group.IsPublic ? "Listed in Discover" : "Link only")</strong>
         <p class="muted small">
             @(Model.Group.IsPublic
-                ? "Anyone can find this group by searching and join it. Members' answers are visible to everyone who joins."
-                : "Only people with the link can find this group. List it so people searching for it can join.")
+                ? "Anyone can find this group in Discover."
+                : "People can open this group with its link.")
         </p>
         <form method="post" action="@self?handler=SetListed" class="inline">
             @Html.AntiForgeryToken()
@@ -194,6 +209,34 @@ else
             <button class="btn ghost" type="submit">@(Model.Group.IsPublic ? "Stop listing" : "List in Discover")</button>
         </form>
     </div>
+
+    <details class="card members" id="join-settings" open="@(Model.Applicants.Count > 0 || Model.Request.Query.ContainsKey("joinSettings"))">
+        <summary>@(Model.Applicants.Count == 0 ? "Joining" : "Joining · Requests to review")</summary>
+        <p class="muted small">@(Model.Group.RequiresJoinApproval ? "You approve new members." : "Anyone who finds the group can join.")</p>
+        <form method="post" action="@self?handler=SetJoinPolicy" class="inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="requiresApproval" value="@(Model.Group.RequiresJoinApproval ? "false" : "true")" />
+            <button class="btn ghost" type="submit">@(Model.Group.RequiresJoinApproval ? "Allow anyone to join" : "Require approval")</button>
+        </form>
+        @if (Model.Applicants.Count > 0)
+        {
+            <h3>Join requests</h3>
+            <ul>
+                @foreach (var applicant in Model.Applicants)
+                {
+                    <li>
+                        <span class="who">@applicant.Nickname</span>
+                        <form method="post" action="@self?handler=ReviewJoin" class="inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="requestId" value="@applicant.Id" />
+                            <button class="link small" type="submit" name="approve" value="true">Approve</button>
+                            <button class="link danger small" type="submit" name="approve" value="false">Decline</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </details>
 
     <details class="card members links" id="links" open="@(Model.LinkError is not null || Model.PendingChildren.Count > 0)">
         <summary>Bigger group@(Model.PendingChildren.Count > 0 ? $" · {Model.PendingChildren.Count} request{(Model.PendingChildren.Count == 1 ? "" : "s")}" : "")</summary>

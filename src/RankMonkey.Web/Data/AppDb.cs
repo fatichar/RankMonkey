@@ -24,10 +24,11 @@ public class Group
     public DateTime? ParentLinkedAt { get; set; }
 
     /// <summary>
-    /// Listed on the Discover page so anyone can find and join it. Off by default:
+    /// Listed on the Discover page so anyone can find it. Off by default:
     /// a group is link-only until its admin chooses to list it.
     /// </summary>
     public bool IsPublic { get; set; }
+    public bool RequiresJoinApproval { get; set; }
 
     public List<Stat> Stats { get; set; } = [];
     public List<Member> Members { get; set; } = [];
@@ -68,6 +69,18 @@ public class Member
     public string? Via { get; set; }
     public DateTime JoinedAt { get; set; }
     public List<Answer> Answers { get; set; } = [];
+}
+
+/// <summary>A request to join a group. Only approved requests become members.</summary>
+public class JoinRequest
+{
+    public int Id { get; set; }
+    public int GroupId { get; set; }
+    public string DeviceId { get; set; } = "";
+    public string? UserId { get; set; }
+    public string Nickname { get; set; } = "";
+    public string? Via { get; set; }
+    public DateTime RequestedAt { get; set; }
 }
 
 /// <summary>One member's current value for one stat.</summary>
@@ -117,6 +130,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<Stat> Stats => Set<Stat>();
     public DbSet<Member> Members => Set<Member>();
+    public DbSet<JoinRequest> JoinRequests => Set<JoinRequest>();
     public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<ValueHistory> ValueHistory => Set<ValueHistory>();
     public DbSet<User> Users => Set<User>();
@@ -144,6 +158,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Nickname).HasMaxLength(24);
             e.HasMany(x => x.Answers).WithOne().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<JoinRequest>(e =>
+        {
+            e.HasOne<Group>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.GroupId, x.DeviceId }).IsUnique();
+            e.HasIndex(x => new { x.GroupId, x.UserId }).IsUnique().HasFilter("UserId IS NOT NULL");
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Nickname).HasMaxLength(24);
         });
 
         b.Entity<Answer>(e =>
