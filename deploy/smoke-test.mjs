@@ -56,7 +56,10 @@ try {
     const owner = browser();
     const applicant = browser();
     const other = browser();
-    await owner("/new", 200);
+    const newGroup = await owner("/new", 200);
+    assert.match(newGroup.html, /Weekend Book Club/);
+    assert.match(newGroup.html, /Books read this month/);
+    assert.doesNotMatch(newGroup.html, /yearsvegan|Vegan life/);
     const created = await owner("/new", 302, {
         Name: "Approval smoke group",
         RequiresJoinApproval: "true",
@@ -116,6 +119,13 @@ try {
     assert.match((await openApplicant(stat, 200)).html, /Answering as <strong>Joined directly<\/strong>/);
     assert.match((await owner(group, 200)).html, /4 members ·/);
     console.log("Join approval smoke test passed.");
+
+    const olderGroup = await owner("/new", 302, { Name: "Older template group", Keys: "yearsvegan" });
+    const olderSlug = olderGroup.location.split("/")[2];
+    const copied = await owner(`/new?from=${olderSlug}`, 200);
+    assert.match(copied.html, /Years vegan/);
+    assert.match(copied.html, /value="yearsvegan"\s+checked/);
+    console.log("Public suggestions and existing stat templates smoke test passed.");
 } catch (error) {
     console.error(logs);
     throw error;

@@ -1,6 +1,9 @@
 @model StatPickerModel
 @{
     var remaining = MetricLibrary.MaxStatsPerGroup - Model.Existing.Count;
+    var options = MetricLibrary.Suggestions
+        .Concat(Model.Selected.Concat(Model.Existing).Select(MetricLibrary.Find).OfType<MetricDef>())
+        .DistinctBy(m => m.Key);
 }
 
 <fieldset class="picker" data-max="@remaining">
@@ -9,7 +12,7 @@
         <small>Start with a few. You can add more any time.</small>
     </legend>
 
-    @foreach (var group in MetricLibrary.All.GroupBy(m => m.Category))
+    @foreach (var group in options.GroupBy(m => m.Category))
     {
         <div class="pack">
             <div class="pack-head">

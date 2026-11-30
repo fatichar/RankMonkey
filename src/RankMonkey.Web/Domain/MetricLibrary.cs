@@ -27,9 +27,10 @@ public static class MetricLibrary
     public const int MaxStatsPerGroup = 20;
     public const string CustomCategory = "Your own";
 
-    public static readonly IReadOnlyList<string> Categories = ["Fitness", "Activism", "Vegan life", CustomCategory];
+    public static readonly IReadOnlyList<string> Categories =
+        ["Fitness", "Learning", "Hobbies", "Everyday", "Community", "Activism", "Vegan life", CustomCategory];
 
-    public static readonly IReadOnlyList<MetricDef> All =
+    public static readonly IReadOnlyList<MetricDef> Suggestions =
     [
         // Fitness
         new("pushups", "Fitness", "Push-ups in one go", "Most push-ups you can do without stopping?",
@@ -49,6 +50,40 @@ public static class MetricLibrary
         new("workouts", "Fitness", "Workouts per week", "How many times do you work out in a typical week?",
             ValueKind.Whole, "a week", Direction.HigherIsBetter, 0, 21, SoftMax: 10),
 
+        // Learning
+        new("booksreadmonth", "Learning", "Books read this month", "How many books have you finished this month?",
+            ValueKind.Whole, "books", Direction.HigherIsBetter, 0, 1_000, SoftMax: 40),
+        new("studysessionsweek", "Learning", "Study sessions this week", "How many study sessions have you completed this week?",
+            ValueKind.Whole, "sessions", Direction.HigherIsBetter, 0, 168, SoftMax: 28),
+        new("practiceweek", "Learning", "Practice minutes this week", "How many minutes have you spent practicing a skill this week?",
+            ValueKind.Whole, "min", Direction.HigherIsBetter, 0, 10_080, SoftMax: 2_100),
+
+        // Hobbies
+        new("recipesmonth", "Hobbies", "New recipes tried this month", "How many new recipes have you tried this month?",
+            ValueKind.Whole, "recipes", Direction.HigherIsBetter, 0, 1_000, SoftMax: 60),
+        new("puzzlebest", "Hobbies", "Fastest puzzle time", "What's your fastest time for the puzzle your group chose?",
+            ValueKind.Duration, "", Direction.LowerIsBetter, 1, 86_400),
+        new("creativeprojectsmonth", "Hobbies", "Creative projects finished this month", "How many creative projects have you finished this month?",
+            ValueKind.Whole, "projects", Direction.HigherIsBetter, 0, 1_000, SoftMax: 50),
+
+        // Everyday
+        new("homemealsweek", "Everyday", "Meals cooked at home this week", "How many meals have you cooked at home this week?",
+            ValueKind.Whole, "meals", Direction.HigherIsBetter, 0, 100, SoftMax: 28),
+        new("outdoordaysweek", "Everyday", "Days spent outdoors this week", "On how many days this week have you spent time outdoors?",
+            ValueKind.Whole, "days", Direction.HigherIsBetter, 0, 7),
+        new("commuteminutes", "Everyday", "Usual commute time", "How many minutes does your usual one-way commute take?",
+            ValueKind.Whole, "min", Direction.Neutral, 0, 1_440, SoftMax: 180),
+
+        // Community
+        new("volunteer", "Community", "Volunteer hours this month", "How many hours have you volunteered this month?",
+            ValueKind.Decimal, "hours", Direction.HigherIsBetter, 0, 744, SoftMax: 120),
+        new("communityeventsmonth", "Community", "Community events attended this month", "How many community events have you attended this month?",
+            ValueKind.Whole, "events", Direction.HigherIsBetter, 0, 500, SoftMax: 30),
+    ];
+
+    // Older templates still resolve when copying groups, validating answers, or seeding development data.
+    private static readonly MetricDef[] OlderTemplates =
+    [
         // Vegan life
         new("yearsvegan", "Vegan life", "Years vegan", "How many years have you been vegan?",
             ValueKind.Decimal, "years", Direction.HigherIsBetter, 0, 100, SoftMax: 40),
@@ -68,9 +103,9 @@ public static class MetricLibrary
             ValueKind.Whole, "events", Direction.HigherIsBetter, 0, 366, SoftMax: 100),
         new("conversations", "Activism", "Vegan conversations this month", "How many real conversations about veganism have you had this month?",
             ValueKind.Whole, "conversations", Direction.HigherIsBetter, 0, 5_000, SoftMax: 200),
-        new("volunteer", "Activism", "Volunteer hours this month", "How many hours have you volunteered this month?",
-            ValueKind.Decimal, "hours", Direction.HigherIsBetter, 0, 744, SoftMax: 120),
     ];
+
+    public static readonly IReadOnlyList<MetricDef> All = [.. Suggestions, .. OlderTemplates];
 
     private static readonly Dictionary<string, MetricDef> ByKey = All.ToDictionary(m => m.Key);
 

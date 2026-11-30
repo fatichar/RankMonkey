@@ -50,9 +50,9 @@ Set these with `dotnet user-secrets` locally or environment variables in product
 
 A **group** is a persistent set of **members** with one link. A group has **stats** (from the library, grouped by category, or custom); each member has at most one **answer** per stat, and each stat ranks the members who answered it. Every submitted value is also kept in `ValueHistory` for progress views later.
 
-A group can link to a **parent** group (Baner Vegans → Pune Vegans → Maharashtra Vegans). The child's admin sets the link by pasting the parent's link; the parent lists the child once its admin approves (automatic when one person admins both). Members of the child are offered the nearest bigger group they haven't joined, and joining it (`/g/{slug}/join`) can bring their answers to matching library stats, only the ones they tick. Nobody is ever added to a group automatically.
+A group can link to a **parent** group (a local running club can link to its regional league). The child's admin sets the link by pasting the parent's link; the parent lists the child once its admin approves (automatic when one person admins both). Members of the child are offered the nearest bigger group they haven't joined, and joining it (`/g/{slug}/join`) can bring their answers to matching library stats, only the ones they tick. Nobody is ever added to a group automatically.
 
-Groups are link-only by default. An admin can **list** a group (when starting it, or later from the group page) so it appears on `/discover`, where people search by name (a search for "Pune" also finds groups that are part of Pune Vegans) and see suggestions: bigger groups above theirs and listed groups their fellow members are in. The home page shows the same suggestions, or popular groups for someone in none.
+Groups are link-only by default. An admin can **list** a group (when starting it, or later from the group page) so it appears on `/discover`. People can search by group name or the name of its parent group. The home page suggests bigger groups and other listed groups their fellow members are in, or popular groups for someone in none.
 
 Group admins choose whether anyone who finds the group can join immediately or needs approval. Anyone can join immediately by default. When approval is required, the **Joining** section on the group page lets the admin approve or decline requests. Members keep their access when the admin changes the setting.
 
@@ -74,6 +74,6 @@ dotnet ef migrations add <Name> --project src/RankMonkey.Web -o Data/Migrations
 
 ## Deployment
 
-Pushes to `fresh` run **Build and Deploy to VPS**. The workflow runs the Release tests, checks the migration snapshot, and smoke-tests the published app against SQLite before deploying to rankmonkey.in.
+Pushes to `master` run **Build and Deploy to VPS**. The workflow runs the Release tests, checks the migration snapshot, and smoke-tests the published app against SQLite before deploying to rankmonkey.in.
 
-The GitHub `Prod` environment is restricted to `fresh`. It stores the deployment SSH key and pinned VPS host key. The VPS restricts that SSH account to the installed copy of `deploy/rankmonkey-release.sh`, which backs up SQLite before restarting the service. The site's Nginx configuration serves a maintenance response until the release passes its health check. To change the release helper itself, install the reviewed script on the VPS as `/usr/local/sbin/rankmonkey-release`.
+The GitHub `Prod` environment is restricted to `master`. It stores the deployment SSH key and pinned VPS host key. The VPS restricts that SSH account to the installed copy of `deploy/rankmonkey-release.sh`, which backs up SQLite before restarting the service. The site's Nginx configuration serves a maintenance response until the release passes its health check. To change the release helper itself, install the reviewed script on the VPS as `/usr/local/sbin/rankmonkey-release`.
