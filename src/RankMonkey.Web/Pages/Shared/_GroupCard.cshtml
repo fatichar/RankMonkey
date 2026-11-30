@@ -5,7 +5,7 @@
 }
 <li class="card find-card">
     <a class="find-main" href="/g/@Model.Slug">
-        <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(Model.Name)</span>
+        <span class="badge-mark small group-color-@(Avatar.Hue(Model.Slug))" aria-hidden="true">@Avatar.Initials(Model.Name)</span>
         <span class="find-text">
             <strong>@Model.Name</strong>
             <span class="muted small">

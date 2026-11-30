@@ -14,7 +14,7 @@
         <h1 class="display">@Model.Group.Name</h1>
         <p class="muted small">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") · @Model.ActiveStats stat@(Model.ActiveStats == 1 ? "" : "s")</p>
     </div>
-    <span class="badge-mark" aria-hidden="true">@Avatar.Initials(Model.Group.Name)</span>
+    <span class="badge-mark group-color-@(Avatar.Hue(Model.Group.Slug))" aria-hidden="true">@Avatar.Initials(Model.Group.Name)</span>
 </header>
 
 @if (Model.Inviter is not null)
@@ -129,7 +129,7 @@ else
                 <li>
                     <a class="card tile-row" href="/g/@c.Slug">
                         <span class="group-line">
-                            <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(c.Name)</span>
+                            <span class="badge-mark small group-color-@(Avatar.Hue(c.Slug))" aria-hidden="true">@Avatar.Initials(c.Name)</span>
                             <strong>@c.Name</strong>
                         </span>
                         <span class="muted small">@c.Members member@(c.Members == 1 ? "" : "s")</span>

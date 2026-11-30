@@ -65,7 +65,7 @@
                 <li>
                     <a class="card tile-row" href="/g/@g.Slug">
                         <span class="group-line">
-                            <span class="badge-mark small" aria-hidden="true">@Avatar.Initials(g.Name)</span>
+                            <span class="badge-mark small group-color-@(Avatar.Hue(g.Slug))" aria-hidden="true">@Avatar.Initials(g.Name)</span>
                             <strong>@g.Name</strong>
                         </span>
                         <span class="muted small">@g.Members in · @g.Stats stats@(g.IsOwner ? " · yours" : "")</span>

@@ -223,7 +223,14 @@ p.alert[role=alert]:not(.hot) { box-shadow: var(--hot-glow); border-color: trans
 /* Group page */
 .group-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; }
 .group-head .display { margin-bottom: .1em; }
-.badge-mark { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--acc); color: var(--on-acc); font: 700 1.5rem/1 "Barlow Condensed", sans-serif; }
+.badge-mark { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--group-color, #80b5ff); color: #0b0f14; font: 700 1.5rem/1 "Barlow Condensed", sans-serif; }
+/* Stable group identity, separate from the lime primary-action accent. */
+.group-color-0 { --group-color: #ffad47; }
+.group-color-1 { --group-color: #bd9aff; }
+.group-color-2 { --group-color: #ffe34d; }
+.group-color-3 { --group-color: #38e1ff; }
+.group-color-4 { --group-color: #ff94ca; }
+.group-color-5 { --group-color: #80b5ff; }
 .badge-mark.small { width: 34px; height: 34px; border-radius: 10px; font-size: 1rem; }
 .tabs { display: flex; gap: .5rem; overflow-x: auto; padding: .2rem 0 .6rem; margin-top: .8rem; scrollbar-width: none; }
 .tabs .chip { white-space: nowrap; }
