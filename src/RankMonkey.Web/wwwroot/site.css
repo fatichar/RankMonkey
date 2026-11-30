@@ -116,6 +116,24 @@ h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color:
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .btn.ghost:hover { border-color: var(--muted); }
 .btn.wide { width: 100%; }
+.btn.google-signin-button {
+  background: #fff;
+  border-color: #747775;
+  border-radius: 4px;
+  color: #1f1f1f;
+  font: 500 14px/20px "Google Sans", Arial, sans-serif;
+  gap: 10px;
+  min-height: 40px;
+  padding: 9px 12px;
+}
+.google-signin-button::before {
+  content: "";
+  flex: 0 0 18px;
+  height: 18px;
+  background: url("/icons/google-g.png") center / contain no-repeat;
+}
+.btn.google-signin-button:hover:not(:disabled) { background-color: #f8faff; }
+.btn.google-signin-button:disabled { cursor: wait; }
 button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--acc-text); text-decoration: underline; cursor: pointer; }
 .link.danger { color: var(--danger); }
 form.inline { display: inline; }

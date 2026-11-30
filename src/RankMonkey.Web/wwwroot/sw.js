@@ -1,7 +1,7 @@
 // RankMonkey service worker.
 // Pages are always fetched fresh (rankings change and pages are personal); only
 // the app shell is cached, and an offline page is shown when there's no network.
-const VERSION = 'rm-v3';
+const VERSION = 'rm-v4';
 const SHELL = [
   '/offline.html',
   '/site.css',
