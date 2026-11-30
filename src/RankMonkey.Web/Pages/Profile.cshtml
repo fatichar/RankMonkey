@@ -1,0 +1,40 @@
+@page "/profile"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Mvc
+@attribute [Authorize]
+@attribute [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+@{
+    ViewData["Title"] = "Profile";
+    var name = User.FindFirstValue(ClaimTypes.Name);
+    var email = User.FindFirstValue(ClaimTypes.Email);
+}
+
+<div class="narrow">
+    <h1 class="display">Profile</h1>
+
+    <dl class="card stack profile-details">
+        @if (!string.IsNullOrWhiteSpace(name))
+        {
+            <div>
+                <dt class="muted small">Name</dt>
+                <dd>@name</dd>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(email))
+        {
+            <div>
+                <dt class="muted small">Email</dt>
+                <dd>@email</dd>
+            </div>
+        }
+        <div>
+            <dt class="muted small">Sign-in method</dt>
+            <dd>Google</dd>
+        </div>
+    </dl>
+
+    <form method="post" asp-page="/Index" asp-page-handler="SignOut">
+        <button class="btn ghost" type="submit">Sign out</button>
+    </form>
+</div>

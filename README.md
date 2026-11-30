@@ -30,6 +30,8 @@ That creates 12 groups (an India → Maharashtra → Pune → Baner/Kothrud/Aund
 
 Set these with `dotnet user-secrets` locally or environment variables in production. All are optional.
 
+For local Google sign-in, set the Firebase values on `src/RankMonkey.Web` and run the `http` or `https` launch profile so ASP.NET Core loads the Development user secrets. If you use a custom Rider **.NET Project** configuration, set `ASPNETCORE_ENVIRONMENT=Development` in its environment variables. Add `localhost` to the Firebase project's authorized domains.
+
 | Setting | Purpose |
 |---|---|
 | `Authentication:Firebase:ApiKey`, `Authentication:Firebase:AuthDomain`, `Authentication:Firebase:ProjectId` | Turns on Google sign-in through Firebase. Enable the Google provider in Firebase Authentication and add the site's hostname to Authorized domains. |
