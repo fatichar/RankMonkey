@@ -47,10 +47,7 @@
             </button>
             @if (Visitor.IsSignedIn)
             {
-                <form method="post" action="/?handler=SignOut" class="inline">
-                    @Html.AntiForgeryToken()
-                    <button class="link" type="submit">Sign out</button>
-                </form>
+                <a asp-page="/Profile" aria-current="@(Context.Request.Path == "/profile" ? "page" : null)">Profile</a>
             }
             else if (Auth.GoogleEnabled)
             {

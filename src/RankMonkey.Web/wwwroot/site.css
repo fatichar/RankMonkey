@@ -68,6 +68,8 @@ header.top {
 }
 header.top nav { display: flex; align-items: center; gap: 14px; }
 
+.profile-details dd { margin: 0; overflow-wrap: anywhere; }
+
 .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font: 700 22px/1 "Barlow Condensed", sans-serif; letter-spacing: .01em; }
 .brand img { border-radius: 8px; }
 
