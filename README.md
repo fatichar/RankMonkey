@@ -24,7 +24,7 @@ To see the app full of people, seed it (Development only; this deletes every gro
 dotnet run --project src/RankMonkey.Web --launch-profile http -- --seed
 ```
 
-That creates 12 groups (an India → Maharashtra → Pune → Baner/Kothrud/Aundh tree, Mumbai and Bandra, a runners' club and two activism groups), 260 people and about 2,000 answers with some history. Then open http://localhost:5198/dev/as to switch this browser to any of them. A few personas are set up to show particular experiences: a group admin in the middle of the pack, a top athlete, someone near the bottom, an activist, a newcomer, and a first-time visitor opening an invite link. The "Dev: switch person" link in the footer gets you back there.
+That creates 12 groups (an India → Maharashtra → Pune → Baner/Kothrud/Aundh tree, Mumbai and Bandra, a runners' club and two activism groups), 260 people, most of them signed in with a home city and saved numbers, and about 2,000 answers with some history. Then open http://localhost:5198/dev/as to switch this browser to any of them. A few personas are set up to show particular experiences: a group admin in the middle of the pack, a top athlete, someone near the bottom, an activist, a newcomer who is counted in Pune but follows only Aundh (and has an invitation waiting), a top plank holder who sees the follow suggestion, and a first-time visitor opening an invite link. Seeded people with accounts are signed in when you switch to them. The "Dev: switch person" link in the footer gets you back there.
 
 ## Settings
 
@@ -43,18 +43,34 @@ For local Google sign-in, set the Firebase values on `src/RankMonkey.Web` and ru
 
 - `src/RankMonkey.Web/Domain`: the metric library, ranking rules and value parsing. No web or database dependencies.
 - `src/RankMonkey.Web/Data`: entities, `AppDb` and migrations.
-- `src/RankMonkey.Web/Services`: the visitor (device cookie and sign-in), per-stat standings, and the stat picker.
-- `src/RankMonkey.Web/Pages`: home, start a group (`/new`), group (`/g/{slug}`), add stats (`/g/{slug}/add`), stat (`/g/{slug}/s/{id}`), stats and privacy.
+- `src/RankMonkey.Web/Services`: the visitor (device cookie and sign-in), `Boards` (SQL ranking for groups, parent rollups and places), shared values, places and home city, invitations, the follow suggestion, per-stat standings, and the stat picker.
+- `src/RankMonkey.Web/Pages`: home, start a group (`/new`), group (`/g/{slug}`), add stats (`/g/{slug}/add`), stat (`/g/{slug}/s/{id}`), places (`/place/{slug}`), profile, stats and privacy.
 - `src/RankMonkey.Web/wwwroot`: theme (`site.css`), page script and install prompt (`site.js`), service worker (`sw.js`), manifest and icons.
 - `tests/RankMonkey.Tests`: ranking, standings and parsing tests.
 
 ## Model
 
-A **group** is a persistent set of **members** with one link. A group has **stats** (from the library, grouped by category, or custom); each member has at most one **answer** per stat, and each stat ranks the members who answered it. Every submitted value is also kept in `ValueHistory` for progress views later.
+A **group** is a persistent set of **members** with one link. A group has **stats** (from the library, grouped by category, or custom). Each stat ranks the people **counted** in the group. Every submitted value is also kept in history for progress views later.
 
-A group can link to a **parent** group (a local running club can link to its regional league). The child's admin sets the link by pasting the parent's link; the parent lists the child once its admin approves (automatic when one person admins both). Members of the child are offered the nearest bigger group they haven't joined, and joining it (`/g/{slug}/join`) can bring their answers to matching library stats, only the ones they tick. Nobody is ever added to a group automatically.
+**Counting and following are separate.** Rankings read "counted in"; My Groups and the home page read only "following", which is a `Member` row and always takes one tap. Nobody is ever added to My Groups automatically.
+
+**One saved number per person.** A signed-in person has one value per library stat (`PersonValue`, keyed by account), used by every ranking that uses that stat. Saving it once updates all of them, and each submitted value is kept in `PersonValueHistory`. A stat matches on the same library key, kind and unit. Custom stats and guests (not signed in) keep per-group answers (`Answer`) that never count beyond their own group. The migration filled each person's shared value from their latest answer per library stat; signing in does the same for what a guest answered.
+
+**Parent links** let a local group say it is part of a bigger one (a running club in a regional league). The child's admin sets the link by pasting the parent's link; the parent lists the child once its admin approves (automatic when one person admins both). A parent's ranking counts its followers plus the signed-in people in every approved child group, down all levels, each person once with their latest value ("840 people answered"). Guests count only in the groups they joined. Rankings are computed in SQL (counts, the viewer's rank and the top 50 rows), never by loading a whole tree.
+
+**Privacy of counting.** People counted in a group they don't follow show as "Member from Pune" (or "Member"), never with a child group's name. Following the group, or the profile setting "Show my name", shows their nickname. A person always sees their own exact rank.
+
+**Follow suggestion.** On the result screen, one dismissible card suggests following a bigger group or place where the person is in the top 10% of at least 20 answers. Dismissal is stored per target.
+
+**Invitations.** A follower sees an Invite button on anonymous rows. It sends the counted person an in-app invitation (a card on the home page and the result screen) showing the inviter's name and their own rank; the inviter never learns who it was. At most one invitation per person per group, 90 days of quiet after "Not now", a profile switch to turn invitations off, and 10 invitations a day per sender. A follow from an invitation is credited to the inviter through their share code, like `?via=`.
+
+**Places.** Built-in places (City → State → Country, one per place) are not groups and cannot be created. They come from a worldwide country, state and city list in `wwwroot/data/locations` (ODbL; see the README there), and a place gets a row the first time someone picks a city in it. Each signed-in person has one **home city**, chosen on the Profile page or when first asked after a save: they pick a country, then a state, then a city, or tap "Use my current location", which asks the browser for a position and looks the place up with BigDataCloud from the browser. The server checks every choice against the list. It can change at most once every 30 days. Place rankings (`/place/{slug}`) need sign-in and count each person with a home city inside the place once, unless they opted out. After saving, the result screen says "Counts towards Pune, Maharashtra and India rankings" with an opt-out. Places can be followed and then appear in My Groups. Existing user-made groups called "Pune" stay ordinary community groups.
+
+**Location filter.** A group's leaderboard can be filtered to the viewer's city, state or country (or Everyone), so interest groups don't need a copy per city.
 
 Groups are link-only by default. An admin can **list** a group (when starting it, or later from the group page) so it appears on `/discover`. People can search by group name or the name of its parent group. The home page suggests bigger groups and other listed groups their fellow members are in, or popular groups for someone in none.
+
+A group can also be **limited to a place** (a city, a state or a whole country) when it is created. Only signed-in people whose home city is inside it can join, follow it or be invited to it; the admin can always take part, and members who later move away stay members. The group page says "For people who live in Pune".
 
 Group admins choose whether anyone who finds the group can join immediately or needs approval. Anyone can join immediately by default. When approval is required, the **Joining** section on the group page lets the admin approve or decline requests. Members keep their access when the admin changes the setting.
 

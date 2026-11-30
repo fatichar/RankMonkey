@@ -8,6 +8,8 @@ namespace RankMonkey.Web.Data;
 /// Development-only sample data: a few hundred people across a tree of vegan groups
 /// (India → Maharashtra → Pune → Baner…), clubs and activism groups, with answers that
 /// hang together (fit people rank well on fitness stats everywhere) and some history.
+/// Most people are signed in (account id "dev-" + device id) with a home city and saved numbers, so
+/// the place rankings, parent-group counting, follow suggestions and invitations all have something to show.
 /// Run with: dotnet run --project src/RankMonkey.Web -- --seed
 /// </summary>
 public static class DevSeed
@@ -22,24 +24,34 @@ public static class DevSeed
         new("Rohit Deshmukh", Dev(3), "New to fitness and near the bottom of most rankings. What does it feel like to rank low?"),
         new("Meera Iyer", Dev(4), "Leads on activism. Runs Animal Save Pune; in Tarana India and Pune Vegans."),
         new("Kabir Shah", Dev(5), "Mumbai. Runs Bandra Vegans; in Mumbai, Maharashtra and India."),
-        new("Sneha Joshi", Dev(6), "Joined Aundh Vegans yesterday with one answer."),
+        new("Sneha Joshi", Dev(6), "Joined Aundh Vegans yesterday with one plank answer. Counted in Pune, Maharashtra and India without following them; has an invitation from Ananya waiting."),
         new("A new visitor", Dev(7), "Never been here. Opens Pravin's invite link to Baner Vegans' plank stat.", "invite"),
+        new("Tanvi Gokhale", Dev(8), "Tops the plank in Pune but only follows Baner Vegans. Counted in Pune, Maharashtra and India, so the follow suggestion shows."),
     ];
 
     private static string Dev(int n) => $"de{n:D30}";
 
-    private record Person(string Name, string City, string DeviceId, double Fit, double Act);
+    /// <summary>The account id of a seeded person who is signed in. Guests have no account.</summary>
+    public static string UserIdFor(string device) => $"dev-{device}";
+
+    private record Person(string Name, string City, string DeviceId, double Fit, double Act, bool Signed = true);
 
     private record GroupSpec(
         string Name, string? Parent, int DaysAgo, string[] Stats, Func<Person, double> Pick, int Size,
         string? Owner = null, bool PendingParent = false, (string Key, int DaysAgo)[]? AddedLater = null,
         (string Name, string Unit, Direction Dir, double Mean, double Sd, double Max)[]? Custom = null);
 
-    public static async Task Run(AppDb db)
+    public static async Task Run(AppDb db, LocationData locations)
     {
         var rng = new Random(2026);
         var now = DateTime.UtcNow;
 
+        await db.Invitations.ExecuteDeleteAsync();
+        await db.NudgeDismissals.ExecuteDeleteAsync();
+        await db.PlaceFollows.ExecuteDeleteAsync();
+        await db.PersonValueHistory.ExecuteDeleteAsync();
+        await db.PersonValues.ExecuteDeleteAsync();
+        await db.Users.Where(u => u.Id.StartsWith("dev-")).ExecuteDeleteAsync();
         await db.Events.ExecuteDeleteAsync();
         await db.ValueHistory.ExecuteDeleteAsync();
         await db.Answers.ExecuteDeleteAsync();
@@ -56,6 +68,7 @@ public static class DevSeed
         {
             [Dev(1)] = ("Pune", 0.55, 0.4), [Dev(2)] = ("Pune", 2.2, 0.1), [Dev(3)] = ("Pune", -1.7, -0.4),
             [Dev(4)] = ("Pune", -0.2, 2.3), [Dev(5)] = ("Mumbai", 0.6, 0.4), [Dev(6)] = ("Pune", 0.0, 0.0),
+            [Dev(8)] = ("Pune", 2.4, 0.0),
         };
         foreach (var p in Personas.Where(p => personaTraits.ContainsKey(p.DeviceId)))
         {
@@ -67,7 +80,7 @@ public static class DevSeed
         var forced = new Dictionary<string, string[]>
         {
             ["Pune Vegans"] = [Dev(1), Dev(2), Dev(3), Dev(4)],
-            ["Baner Vegans"] = [Dev(1), Dev(2)],
+            ["Baner Vegans"] = [Dev(1), Dev(2), Dev(8)],
             ["Kothrud Vegans"] = [Dev(3)],
             ["Aundh Vegans"] = [Dev(6)],
             ["Maharashtra Vegans"] = [Dev(1), Dev(2), Dev(5)],
@@ -129,6 +142,24 @@ public static class DevSeed
             return v;
         }
 
+        // Accounts: everyone but the new visitor and a third of the crowd, each with a home city.
+        // Home cities come from the worldwide location list, like a real person's choice.
+        (string City, string State)[] seedCities = [("Pune", "MH"), ("Mumbai", "MH"), ("Nagpur", "MH"), ("Bengaluru", "KA"), ("Delhi", "DL"), ("Panaji", "GA")];
+        var cities = new Dictionary<string, int>();
+        foreach (var (city, state) in seedCities)
+            cities[city.ToLowerInvariant()] = (await Places.Resolve(db, locations.Check("IN", state, city)!)).Id;
+        foreach (var p in people.Where(p => p.Signed))
+        {
+            db.Users.Add(new User
+            {
+                Id = UserIdFor(p.DeviceId), Name = p.Name, CreatedAt = now.AddDays(-rng.Next(5, 80)),
+                HomeCityId = cities[p.City.ToLowerInvariant()],
+                // A few people have chosen to show their name on boards they don't follow.
+                ShowNameOnPlaceBoards = !allPersonaDevices.Contains(p.DeviceId) && rng.NextDouble() < 0.1,
+            });
+        }
+        await db.SaveChangesAsync();
+
         var groups = new Dictionary<string, Group>();
         var memberIndex = new List<(Group Group, Member Member, Person Person)>();
 
@@ -181,6 +212,7 @@ public static class DevSeed
                 var member = new Member
                 {
                     DeviceId = p.DeviceId,
+                    UserId = p.Signed ? UserIdFor(p.DeviceId) : null,
                     Nickname = p.Name,
                     ShareCode = Visitor.NewCode(6),
                     Via = inviter?.ShareCode,
@@ -206,6 +238,7 @@ public static class DevSeed
 
         // Answers, with some history of improvement.
         var history = new List<ValueHistory>();
+        var latestAnswer = new Dictionary<(string Device, string Key), DateTime>();
         foreach (var (group, member, person) in memberIndex)
         {
             foreach (var stat in group.Stats)
@@ -253,9 +286,39 @@ public static class DevSeed
                 }
                 history.Add(new ValueHistory { MemberId = member.Id, StatId = stat.Id, Value = value, At = answer.UpdatedAt });
                 member.Answers.Add(answer);
+                if (person.Signed && stat.LibraryKey is { } answered)
+                {
+                    var k = (person.DeviceId, answered);
+                    if (!latestAnswer.TryGetValue(k, out var seen) || seen < answer.UpdatedAt) latestAnswer[k] = answer.UpdatedAt;
+                }
             }
         }
         db.ValueHistory.AddRange(history);
+
+        // Signed-in people keep one saved number per library stat, shared by every ranking that uses it.
+        foreach (var ((device, key), at) in latestAnswer)
+        {
+            var def = MetricLibrary.Find(key)!;
+            var value = baseValue[(device, key)];
+            db.PersonValues.Add(new PersonValue { UserId = UserIdFor(device), LibraryKey = key, Kind = def.Kind, Unit = def.Unit, Value = value, UpdatedAt = at });
+            db.PersonValueHistory.Add(new PersonValueHistory { UserId = UserIdFor(device), LibraryKey = key, Value = value, At = at });
+        }
+
+        // Ananya follows Maharashtra; Kabir follows Mumbai. Nobody else follows a place.
+        var placeIds = await db.Places.ToDictionaryAsync(p => p.Slug, p => p.Id);
+        db.PlaceFollows.Add(new PlaceFollow { UserId = UserIdFor(Dev(2)), PlaceId = placeIds["maharashtra"], CreatedAt = now.AddDays(-3) });
+        db.PlaceFollows.Add(new PlaceFollow { UserId = UserIdFor(Dev(5)), PlaceId = placeIds["mumbai"], CreatedAt = now.AddDays(-3) });
+
+        // Sneha is counted in Pune Vegans through Aundh Vegans without following it. Ananya has invited her.
+        var puneGroup = groups["Pune Vegans"];
+        var ananya = memberIndex.First(m => m.Group == puneGroup && m.Person.DeviceId == Dev(2)).Member;
+        db.Invitations.Add(new Invitation
+        {
+            GroupId = puneGroup.Id, StatId = puneGroup.Stats.First(x => x.LibraryKey == "plank").Id,
+            ToUserId = UserIdFor(Dev(6)), FromDeviceId = Dev(2), FromUserId = UserIdFor(Dev(2)),
+            FromNickname = ananya.Nickname, FromShareCode = ananya.ShareCode,
+            CreatedAt = now.AddHours(-5), Status = InvitationStatus.Pending,
+        });
 
         // A little analytics so /stats has something to show.
         foreach (var (group, member, _) in memberIndex)
@@ -349,8 +412,8 @@ public static class DevSeed
             "Pandey", "Patel", "Patil", "Pawar", "Phadke", "Rao", "Reddy", "Sathe", "Sawant", "Sen", "Shah", "Sharma",
             "Shinde", "Singh", "Sinha", "Thakur", "Vaidya", "Verma", "Wagh", "Yadav", "Ranade", "Gadgil", "Apte",
         ];
-        (string City, int Count)[] cities = [("Pune", 150), ("Mumbai", 70), ("Bengaluru", 30), ("Delhi", 25), ("Nagpur", 12), ("Goa", 8)];
-        string[] reserved = ["Pravin Chaudhary", "Ananya Kulkarni", "Rohit Deshmukh", "Meera Iyer", "Kabir Shah", "Sneha Joshi"];
+        (string City, int Count)[] cities = [("Pune", 150), ("Mumbai", 70), ("Bengaluru", 30), ("Delhi", 25), ("Nagpur", 12), ("Panaji", 8)];
+        string[] reserved = ["Pravin Chaudhary", "Ananya Kulkarni", "Rohit Deshmukh", "Meera Iyer", "Kabir Shah", "Sneha Joshi", "Tanvi Gokhale"];
 
         var used = new HashSet<string>(reserved);
         var people = new List<Person>();
@@ -363,7 +426,7 @@ public static class DevSeed
                 do name = $"{first[rng.Next(first.Length)]} {last[rng.Next(last.Length)]}";
                 while (!used.Add(name));
                 var device = Convert.ToHexString(Guid.NewGuid().ToByteArray()).ToLowerInvariant();
-                people.Add(new Person(name, city, device, Gauss(), Gauss()));
+                people.Add(new Person(name, city, device, Gauss(), Gauss(), Signed: rng.NextDouble() < 0.7));
             }
         }
         return people;

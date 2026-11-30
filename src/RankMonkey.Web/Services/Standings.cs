@@ -3,15 +3,19 @@ using RankMonkey.Web.Domain;
 
 namespace RankMonkey.Web.Services;
 
-public record LeaderRow(int MemberId, int Rank, string Nickname, double RawValue, string Value, bool IsMe);
+/// <summary>One leaderboard row. <c>MemberId</c> is only an id for the row on this page; <c>Anonymous</c> rows show "Member from Pune".</summary>
+public record LeaderRow(int MemberId, int Rank, string Nickname, double RawValue, string Value, bool IsMe, bool Anonymous = false);
 
-/// <summary>Everything a page needs to show one stat's ranking from one member's point of view.</summary>
-public record StatResult(Stat Stat, IReadOnlyList<LeaderRow> Rows, Standing? Mine)
+/// <summary>
+/// Everything a page needs to show one stat's ranking from one person's point of view. A board with
+/// many people lists only the top rows (plus the viewer), so <paramref name="Count"/> carries the true total.
+/// </summary>
+public record StatResult(Stat Stat, IReadOnlyList<LeaderRow> Rows, Standing? Mine, int Count = -1, LeaderRow? NearestAhead = null)
 {
-    public int Answered => Rows.Count;
+    public int Answered => Count >= 0 ? Count : Rows.Count;
 
-    /// <summary>The closest member ahead, if any.</summary>
-    public LeaderRow? Rival => Mine?.NextEntryId is { } id ? Rows.First(r => r.MemberId == id) : null;
+    /// <summary>The closest person ahead, if any.</summary>
+    public LeaderRow? Rival => NearestAhead ?? (Mine?.NextEntryId is { } id ? Rows.FirstOrDefault(r => r.MemberId == id) : null);
 
     /// <summary>Share of the others this member beats, 0 to 1. Alone on a stat counts as full.</summary>
     public double BeatenShare => Mine is null ? 0 : Mine.Total <= 1 ? 1 : (double)Mine.BeatenCount / (Mine.Total - 1);

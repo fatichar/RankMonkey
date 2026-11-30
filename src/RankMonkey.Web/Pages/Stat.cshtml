@@ -9,11 +9,6 @@
 
 <a class="crumb" href="/g/@Model.Group.Slug">@Model.Group.Name</a>
 
-@if (Model.AlsoUpdatedCount > 0)
-{
-    <p class="alert" role="status">Answer saved here and in @Model.AlsoUpdatedCount other group@(Model.AlsoUpdatedCount == 1 ? "" : "s").</p>
-}
-
 @if (Model.ShowForm)
 {
     <section class="join narrow">
@@ -28,7 +23,7 @@
         <h1 class="display">@stat.Name</h1>
         <p class="lede">
             @if (Model.First) { <text>Add yours first, then share the link.</text> }
-            else if (Model.MyAnswer is not null) { <text>Update your answer.</text> }
+            else if (Model.HasValue) { <text>Update your answer.</text> }
             else { <text>@stat.Question</text> }
         </p>
 
@@ -50,7 +45,7 @@
             }
 
             <label class="field">
-                <span>@(Model.MyAnswer is null ? "Your answer" : stat.Question)</span>
+                <span>@(Model.HasValue ? stat.Question : "Your answer")</span>
                 <div class="big-input">
                     <input name="value" value="@Model.Input" required autocomplete="off" autofocus="@(Model.Input.Length == 0)"
                            inputmode="@(stat.Kind == ValueKind.Duration ? "text" : stat.Kind == ValueKind.Whole ? "numeric" : "decimal")"
@@ -59,7 +54,7 @@
                 </div>
                 @if (Model.Prefilled)
                 {
-                    <small class="accent">From your other group. Still right?</small>
+                    <small class="accent">@(Model.SharedValue ? "From your saved numbers. Still right?" : "From your other group. Still right?")</small>
                 }
                 else if (stat.Kind == ValueKind.Duration)
                 {
@@ -67,7 +62,7 @@
                 }
             </label>
 
-            @if (Model.Me is null)
+            @if (Model.Me is null && !(Model.SharedValue && Model.HasValue))
             {
                 <label class="field">
                     <span>Your name</span>
@@ -79,35 +74,24 @@
                     No account needed. You can remove it any time.
                 </p>
             }
+            else if (Model.Me is null)
+            {
+                <p class="muted small">Counted here through a group you follow. Saving updates your number everywhere it is used.</p>
+            }
             else
             {
                 <p class="muted small">Answering as <strong>@Model.Me.Nickname</strong>. @(Model.Group.RequiresJoinApproval ? "Group members can see your answer." : "Anyone with the link can join and see your answer.")</p>
             }
 
-            @if (Model.MatchingStats.Count > 0)
+            @if (Model.SharedValue)
             {
-                <fieldset class="card reuse" data-matching-stats>
-                    <legend>Also save in these groups</legend>
-                    <p class="muted small">Each group you select will get this answer and calculate its own ranking.</p>
-                    @if (Model.MatchingStats.Count > 1)
-                    {
-                        <button type="button" class="link small" data-select-matching-stats hidden>Select all</button>
-                    }
-                    @foreach (var match in Model.MatchingStats)
-                    {
-                        <label class="check reuse-row">
-                            <input type="checkbox" name="AlsoUpdate" value="@match.StatId" checked="@Model.AlsoUpdate.Contains(match.StatId)" />
-                            <span class="reuse-name">@match.GroupName</span>
-                            <span class="muted small">@(match.Answer is null ? "No answer yet" : ValueFormat.Display(match.Answer.Value, stat.Kind, stat.Unit))</span>
-                        </label>
-                    }
-                </fieldset>
+                <p class="muted small">One number per person: it updates every ranking that uses this stat.</p>
             }
 
             <button class="btn primary wide" type="submit">
-                @(Model.NeedsConfirm ? "Yes, that's right" : Model.MyAnswer is null ? "See where I stand" : "Save")
+                @(Model.NeedsConfirm ? "Yes, that's right" : !Model.HasValue ? "See where I stand" : "Save")
             </button>
-            @if (Model.MyAnswer is not null)
+            @if (Model.HasValue)
             {
                 <a class="btn ghost wide" href="@self">Cancel</a>
             }
@@ -184,28 +168,59 @@ else
             <div class="spread-scale muted small"><span>@ValueFormat.Display(min, stat.Kind, stat.Unit)</span><span>@ValueFormat.Display(max, stat.Kind, stat.Unit)</span></div>
         }
 
+        @if (Model.Filters.Count > 0)
+        {
+            <nav class="tabs" aria-label="Where from">
+                @foreach (var f in Model.Filters)
+                {
+                    <a class="chip" aria-current="@(f.Active ? "true" : null)" href="@(f.Key.Length == 0 ? self : $"{self}?where={f.Key}")">@f.Label</a>
+                }
+            </nav>
+        }
+
         <ol class="board" aria-label="Everyone's answers">
             @foreach (var row in r.Rows)
             {
                 <li class="@(row.IsMe ? "me" : null)">
                     <span class="pos">@(neutral ? "" : row.Rank.ToString())</span>
-                    <span class="avatar a@(Avatar.Hue(row.Nickname))" aria-hidden="true">@Avatar.Initials(row.Nickname)</span>
+                    <span class="avatar a@(Avatar.Hue(row.Nickname))" aria-hidden="true">@(row.Anonymous ? "?" : Avatar.Initials(row.Nickname))</span>
                     <span class="who">@(row.IsMe ? "You" : row.Nickname)</span>
+                    @if (Model.InviteTokens.TryGetValue(row.MemberId, out var token))
+                    {
+                        <form method="post" action="/actions?handler=Invite" class="inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="slug" value="@Model.Group.Slug" />
+                            <input type="hidden" name="token" value="@token" />
+                            <input type="hidden" name="returnUrl" value="@Model.Request.Path@Model.Request.QueryString" />
+                            <button class="link small" type="submit" title="Invite this member to follow @Model.Group.Name. They are not named to you.">Invite</button>
+                        </form>
+                    }
+                    else if (Model.InviteSent.Contains(row.MemberId))
+                    {
+                        <span class="muted small">Invitation sent</span>
+                    }
                     <span class="val">@row.Value</span>
                 </li>
             }
         </ol>
+        @if (r.Answered > r.Rows.Count)
+        {
+            <p class="muted small">Showing the top @Boards.TopRows@(r.Mine is not null ? ", and you" : "").</p>
+        }
 
         @if (r.Answered < 5)
         {
             <p class="alert">This gets interesting around 5 people. Share the link to find out where you really stand.</p>
         }
-        <p class="muted small">Self-reported by @r.Answered of @Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") in @Model.Group.Name.</p>
+        <p class="muted small">
+            Self-reported. @r.Answered @(r.Answered == 1 ? "person" : "people") answered@(Model.FilterLabel is null ? "" : $" in {Model.FilterLabel}").
+            @(Model.FilterLabel is null && Model.Members.Count > 0 ? $"{Model.Members.Count} follow {Model.Group.Name}." : "")
+        </p>
     </section>
 
     <section class="manage">
         <a class="btn ghost" href="@self?edit=true">Update my answer</a>
-        <form method="post" action="@self?handler=RemoveAnswer" class="inline" data-confirm="Remove your answer to this stat?">
+        <form method="post" action="@self?handler=RemoveAnswer" class="inline" data-confirm="@(Model.SharedValue ? "Remove your answer? It is removed from every ranking that uses this stat." : "Remove your answer to this stat?")">
             @Html.AntiForgeryToken()
             <button class="link danger" type="submit">Remove my answer</button>
         </form>
@@ -213,6 +228,90 @@ else
     </div>
 
     <aside class="split-side">
+
+    @if (Model.Me is null && Model.HasValue)
+    {
+        <section class="card suggest">
+            <span class="suggest-text">
+                <strong>You count here, but you don't follow @Model.Group.Name</strong>
+                <span class="muted small">Follow it to see it in your groups.</span>
+            </span>
+            <form method="post" action="/actions?handler=FollowGroup" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="slug" value="@Model.Group.Slug" />
+                <input type="hidden" name="returnUrl" value="@self" />
+                <button class="btn primary" type="submit">@(Model.Group.RequiresJoinApproval ? "Request to follow" : "Follow")</button>
+            </form>
+        </section>
+    }
+
+    @foreach (var inv in Model.Invitations)
+    {
+        <partial name="_InvitationCard" model="inv" />
+    }
+
+    @if (Model.Nudge is { } nudge)
+    {
+        <section class="card suggest nudge">
+            <span class="suggest-text">
+                <strong>@nudge.Headline</strong>
+                <span class="muted small">You're counted there already. Follow it to keep it in your groups.</span>
+            </span>
+            <div class="buttons">
+                <a class="btn ghost" href="@nudge.RankingUrl">View ranking</a>
+                <form method="post" action="/actions?handler=@(nudge.GroupSlug is null ? "FollowPlace" : "FollowGroup")" class="inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="slug" value="@(nudge.GroupSlug ?? nudge.PlaceSlug)" />
+                    <input type="hidden" name="returnUrl" value="@self" />
+                    <button class="btn primary" type="submit">@(nudge.RequiresApproval ? "Request to follow" : "Follow")</button>
+                </form>
+                <form method="post" action="/actions?handler=Dismiss" class="inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="target" value="@nudge.Target" />
+                    <input type="hidden" name="returnUrl" value="@self" />
+                    <button class="link small" type="submit">Not now</button>
+                </form>
+            </div>
+        </section>
+    }
+
+    @if (Model.AskForCity)
+    {
+        <section class="card">
+            <h2>Where do you live?</h2>
+            <p class="muted small">Your city puts this number in your city, state and country rankings. You can change it once every 30 days.</p>
+            <form method="post" action="/actions?handler=SetCity" class="stack">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@self" />
+                <partial name="_HomeCityPicker" model="new HomePicker(null, Required: true)" />
+                <button class="btn primary" type="submit">Save city</button>
+            </form>
+            <form method="post" action="/actions?handler=SkipCity" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@self" />
+                <button class="link small" type="submit">Not now</button>
+            </form>
+        </section>
+    }
+    else if (Model.PlaceChain.Count > 0)
+    {
+        <section class="card places-line">
+            @if (Model.CountsInPlaces)
+            {
+                <p class="small">Counts towards @for (var i = 0; i < Model.PlaceChain.Count; i++){<a href="/place/@Model.PlaceChain[i].Slug">@Model.PlaceChain[i].Name</a>@(i < Model.PlaceChain.Count - 2 ? ", " : i == Model.PlaceChain.Count - 2 ? " and " : "")} rankings.</p>
+            }
+            else
+            {
+                <p class="small">You are not counted in place rankings.</p>
+            }
+            <form method="post" action="/actions?handler=CountInPlaces" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="on" value="@(Model.CountsInPlaces ? "false" : "true")" />
+                <input type="hidden" name="returnUrl" value="@self" />
+                <button class="link small" type="submit">@(Model.CountsInPlaces ? "Opt out" : "Count me in")</button>
+            </form>
+        </section>
+    }
 
     <section class="card share" data-slug="@Model.Group.Slug" data-stat="@stat.Id" data-url="@Model.ShareUrl"
              data-text="@Model.ShareText" data-text-rank="@Model.ShareTextWithRank">
@@ -233,6 +332,8 @@ else
         </div>
     </section>
 
+    @if (Model.StoryCardJson.Length > 0)
+    {
     <section class="card story" data-card="@Model.StoryCardJson" data-slug="@Model.Group.Slug" data-stat="@stat.Id">
         <h2>Post it to your status</h2>
         <p class="muted small">A picture of your rank for WhatsApp status or an Instagram story. It shows your name and number only, nobody else's.</p>
@@ -245,6 +346,7 @@ else
         </div>
         <p class="muted small story-hint" hidden></p>
     </section>
+    }
 
     @if (Model.MoreStats.Count > 0)
     {

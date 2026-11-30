@@ -1,0 +1,39 @@
+@model HomePicker
+@inject LocationData Locations
+@*
+    Country, then state, then city, from the worldwide list in wwwroot/data/locations.
+    Countries are listed here; location-picker.js fills states and cities and handles "Use my current location".
+    Posts countryCode, stateCode and city.
+*@
+@{
+    var current = Model.Current;
+    var country = current?.CountryCode ?? "IN";
+    var required = Model.Required;
+}
+<div class="location-picker stack" data-location-picker data-any-level="@(Model.AnyLevel ? "1" : null)" data-state="@current?.StateCode" data-city="@current?.City">
+    <button class="btn ghost small" type="button" data-locate hidden>Use my current location</button>
+    <p class="muted small" data-locate-status role="status" aria-live="polite"></p>
+    <label class="field">
+        <span>Country</span>
+        <select name="countryCode" data-country required="@required">
+            @foreach (var c in Locations.Countries.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@c.Code" selected="@(c.Code == country)">@c.Name</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>State or region@(Model.AnyLevel ? " (optional)" : "")</span>
+        <select name="stateCode" data-state-select required="@required" disabled>
+            <option value="">Loading…</option>
+        </select>
+    </label>
+    <label class="field">
+        <span>City@(Model.AnyLevel ? " (optional)" : "")</span>
+        <select name="city" data-city-select required="@required" disabled>
+            <option value="">Pick a state first</option>
+        </select>
+    </label>
+    <noscript><p class="muted small">Choosing a state and city needs JavaScript.</p></noscript>
+</div>
+<script src="~/location-picker.js" asp-append-version="true" defer></script>

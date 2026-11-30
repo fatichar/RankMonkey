@@ -21,7 +21,7 @@ My Groups and the feed read only "Following". Rankings read "Counted in". Being 
 - **Place groups** are built into the app. There is exactly one per place, arranged as City → State → Country (Pune → Maharashtra → India). Nobody creates them, so there's no "Pune #2" and no copies to choose between.
 - **Community groups** (employer, interest, club) are user-created and people join them, exactly as today. Anyone can join as many as they like, including "Mumbai Runners" when they live in Pune. That's an interest, not their location.
 
-**Location is a profile property.** Each signed-in user has one home city, picked from a list. The state and country are worked out from the city. That one setting puts a person into exactly one place chain, so nobody is counted in two cities.
+**Location is a profile property.** Each signed-in user has one home city. They pick their country, then state, then city, or use their current location to fill those in. The state and country are worked out from the city. That one setting puts a person into exactly one place chain, so nobody is counted in two cities.
 
 ## Save once per person
 
@@ -85,11 +85,11 @@ The **Invite** button on an anonymous row turns a ranking into a way to grow the
 ## Rollout
 
 1. **Shared values and counting through parent links.** Fill each person's shared value from their latest answer for each library stat. Remove the "also update" tick boxes, count approved child groups in parent rankings, and add the nudge and the Invite button on anonymous rows. Nobody's My Groups changes.
-2. **Home city and place groups.** Ask for a city the first time someone sees a place ranking or saves a library stat after signing in. Start with a curated list of Indian cities.
+2. **Home city and place groups.** Ask for a city the first time someone sees a place ranking or saves a library stat after signing in. Use a worldwide country, state and city list from the start, so launching outside India needs no data changes.
 3. **Location filter on community groups.**
 
 ## Decisions needed
 
 - **Anonymous by default, or named by default** on boards people don't follow? Recommended: anonymous.
-- **Where the city list comes from:** a hand-picked list of Indian cities, or a full dataset such as GeoNames? Recommended: a hand-picked list to start.
+- **Where the city list comes from:** decided. Use the worldwide Countries States Cities Database (ODbL), as VeganAdda does, so a global launch needs no data changes.
 - **Existing user-made groups called "Pune" and the like:** leave them as community groups, or let their admin link them to the built-in place group? Recommended: leave them for now.

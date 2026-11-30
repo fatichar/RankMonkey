@@ -1,0 +1,98 @@
+@page "/place/{slug}"
+@model PlaceModel
+@inject AuthFlags Auth
+@{
+    var self = $"/place/{Model.Place.Slug}";
+}
+
+<header class="group-head">
+    <div>
+        @if (Model.Parent is not null)
+        {
+            <a class="crumb up" href="/place/@Model.Parent.Slug">Part of @Model.Parent.Name</a>
+        }
+        <h1 class="display">@Model.Place.Name</h1>
+        <p class="muted small">@Model.Place.Kind rankings. Everyone whose home city is in @Model.Place.Name and who has a number is counted once.</p>
+    </div>
+    <span class="badge-mark group-color-@(Avatar.Hue(Model.Place.Slug))" aria-hidden="true">@Avatar.Initials(Model.Place.Name)</span>
+</header>
+
+@if (!Model.SignedIn)
+{
+    <p class="lede">Place rankings are for signed-in people, so each person counts once.</p>
+    @if (Auth.GoogleEnabled)
+    {
+        <a class="btn primary" href="/signin?returnUrl=@Uri.EscapeDataString(self)">Continue with Google</a>
+    }
+}
+else if (Model.NeedsCity)
+{
+    <section class="card">
+        <h2>Where do you live?</h2>
+        <p class="muted small">Pick your city to see place rankings. It also puts your numbers in your city, state and country boards. You can change it once every 30 days.</p>
+        <form method="post" action="/actions?handler=SetCity" class="stack">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@self" />
+            <partial name="_HomeCityPicker" model="new HomePicker(null, Required: true)" />
+            <button class="btn primary" type="submit">Save city</button>
+        </form>
+    </section>
+}
+else
+{
+    @if (Model.CanFollow || Model.Following)
+    {
+        <div class="buttons head-actions">
+            <form method="post" action="/actions?handler=@(Model.Following ? "UnfollowPlace" : "FollowPlace")" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="slug" value="@Model.Place.Slug" />
+                <input type="hidden" name="returnUrl" value="@self" />
+                <button class="btn ghost" type="submit">@(Model.Following ? "Unfollow" : "Follow")</button>
+            </form>
+        </div>
+    }
+    else
+    {
+        <p class="muted small">
+            You live in @Model.HomeChain[0].Name, so your numbers count in @Places.Say(Model.HomeChain).
+            You can look around @Model.Place.Name, but only follow the places you live in.
+            <a href="/profile">Moved?</a>
+        </p>
+    }
+
+    @if (Model.Inside.Count > 0)
+    {
+        <nav class="tabs" aria-label="Places in @Model.Place.Name">
+            @foreach (var p in Model.Inside)
+            {
+                <a class="chip" href="/place/@p.Slug">@p.Name</a>
+            }
+        </nav>
+    }
+
+    @foreach (var sec in Model.Sections)
+    {
+        <section class="cat">
+            <h2 class="cat-title">@sec.Category</h2>
+            <div class="tiles">
+                @foreach (var row in sec.Rows)
+                {
+                    <div class="tile-wrap">
+                        <a class="card tile @(row.Mine is null ? "hot-edge" : null)" href="@self/s/@row.Def.Key">
+                            <span class="tile-name">@row.Def.Name</span>
+                            <span class="tile-num">@row.Answered in</span>
+                            @if (row.Mine is { } mine)
+                            {
+                                <span class="muted small">You: @ValueFormat.Display(mine, row.Def.Kind, row.Def.Unit)</span>
+                            }
+                            else
+                            {
+                                <span class="hot small">Add yours</span>
+                            }
+                        </a>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}

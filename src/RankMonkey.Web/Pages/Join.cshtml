@@ -10,6 +10,20 @@
         <p class="lede">Your request to join @Model.Group.Name is waiting for the group admin to approve it.</p>
         <a class="btn ghost" href="/g/@Model.Group.Slug">Back to the group</a>
     }
+    else if (!Model.Limit.IsOpen)
+    {
+        <h1 class="display">Join @Model.Group.Name</h1>
+        <p class="lede">@Model.Limit.Message</p>
+        @if (Model.Limit.Gate == PlaceLimit.Gate.NeedsSignIn)
+        {
+            <a class="btn primary" href="/signin?returnUrl=@Uri.EscapeDataString($"/g/{Model.Group.Slug}/join")">Sign in</a>
+        }
+        else if (Model.Limit.Gate == PlaceLimit.Gate.NeedsCity)
+        {
+            <a class="btn primary" href="/profile">Set your home city</a>
+        }
+        <a class="btn ghost" href="/g/@Model.Group.Slug">Back to the group</a>
+    }
     else
     {
         <h1 class="display">Join @Model.Group.Name</h1>
@@ -32,6 +46,11 @@
                 <input name="nickname" value="@Model.Nickname" maxlength="24" required autocomplete="name" placeholder="Priya Sharma" />
                 <small>Use the name people here know you by.</small>
             </label>
+
+            @if (Model.Offers.Count == 0 && Model.SignedIn && !Model.RequiresApproval)
+            {
+                <p class="muted small">Your saved numbers count here as soon as you join.</p>
+            }
 
             @if (Model.Offers.Count > 0)
             {

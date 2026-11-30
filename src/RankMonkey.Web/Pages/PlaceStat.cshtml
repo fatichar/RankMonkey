@@ -1,0 +1,87 @@
+@page "/place/{slug}/s/{key}"
+@model PlaceStatModel
+@{
+    var self = $"/place/{Model.Place.Slug}/s/{Model.Def.Key}";
+    var r = Model.Result;
+    var neutral = Model.Def.Direction == Direction.Neutral;
+}
+
+<a class="crumb" href="/place/@Model.Place.Slug">@Model.Place.Name</a>
+
+<div class="split">
+<div class="split-main">
+<section class="result">
+    <p class="eyebrow">@Model.Def.Name · @Model.Place.Name</p>
+
+    @if (Model.ShowForm)
+    {
+        <h1 class="display">@Model.Def.Name</h1>
+        <p class="lede">@Model.Def.Question</p>
+        @if (Model.Error is not null)
+        {
+            <p class="alert" role="alert">@Model.Error</p>
+        }
+        @if (Model.NeedsConfirm)
+        {
+            <p class="alert hot" role="alert">That's an exceptional number. If it's right, tap the button again.</p>
+        }
+        <form method="post" action="@self" class="stack">
+            @Html.AntiForgeryToken()
+            @if (Model.NeedsConfirm)
+            {
+                <input type="hidden" name="confirm" value="1" />
+            }
+            <label class="field">
+                <span>Your answer</span>
+                <div class="big-input">
+                    <input name="value" value="@Model.Input" required autocomplete="off"
+                           inputmode="@(Model.Def.Kind == ValueKind.Duration ? "text" : Model.Def.Kind == ValueKind.Whole ? "numeric" : "decimal")"
+                           placeholder="@(Model.Def.Kind == ValueKind.Duration ? "2:30" : "0")" />
+                    <span class="unit">@(Model.Def.Kind == ValueKind.Duration ? "min:sec" : Model.Def.Unit)</span>
+                </div>
+                <small>One number per person: it updates every ranking that uses this stat.</small>
+            </label>
+            <button class="btn primary wide" type="submit">Save</button>
+            @if (Model.MyValue is not null)
+            {
+                <a class="btn ghost wide" href="@self">Cancel</a>
+            }
+        </form>
+    }
+
+    @if (r.Mine is { } mine)
+    {
+        <h1 class="display">@(neutral ? ValueFormat.Display(mine.Value, Model.Def.Kind, Model.Def.Unit) : $"{ValueFormat.Ordinal(mine.Rank)} of {mine.Total}")</h1>
+        <p class="muted">@(neutral ? $"{mine.Total} people answered." : $"In {Model.Place.Name}, for {Model.Def.Name.ToLowerInvariant()}.")</p>
+    }
+    else if (Model.MyValue is not null)
+    {
+        <p class="alert">Your number isn't in this ranking. Your home city is @Model.HomeCity@(Model.Place.Kind == PlaceKind.City ? $", not {Model.Place.Name}" : "").</p>
+    }
+
+    <ol class="board" aria-label="Everyone's answers in @Model.Place.Name">
+        @foreach (var row in r.Rows)
+        {
+            <li class="@(row.IsMe ? "me" : null)">
+                <span class="pos">@(neutral ? "" : row.Rank.ToString())</span>
+                <span class="avatar a@(Avatar.Hue(row.Nickname))" aria-hidden="true">@(row.Anonymous ? "?" : Avatar.Initials(row.Nickname))</span>
+                <span class="who">@(row.IsMe ? "You" : row.Nickname)</span>
+                <span class="val">@row.Value</span>
+            </li>
+        }
+    </ol>
+    @if (r.Answered > r.Rows.Count)
+    {
+        <p class="muted small">Showing the top @Boards.TopRows@(r.Mine is not null ? ", and you" : "").</p>
+    }
+    <p class="muted small">Self-reported. @r.Answered @(r.Answered == 1 ? "person" : "people") answered. Members are shown by city unless they chose to show their name.</p>
+</section>
+
+@if (!Model.ShowForm)
+{
+    <section class="manage">
+        <a class="btn ghost" href="@self?edit=true">Update my answer</a>
+    </section>
+}
+</div>
+</div>

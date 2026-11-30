@@ -12,7 +12,8 @@
             <a class="crumb up" href="/g/@Model.Parent.Slug">Part of @Model.Parent.Name</a>
         }
         <h1 class="display">@Model.Group.Name</h1>
-        <p class="muted small">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") · @Model.ActiveStats stat@(Model.ActiveStats == 1 ? "" : "s")</p>
+        <p class="muted small">@Model.Members.Count member@(Model.Members.Count == 1 ? "" : "s") · @Model.ActiveStats stat@(Model.ActiveStats == 1 ? "" : "s")@if (Model.LimitPlace is { } lp)
+            {<text> · For people who live in <a href="/place/@lp.Slug">@lp.Name</a></text>}</p>
     </div>
     <span class="badge-mark group-color-@(Avatar.Hue(Model.Group.Slug))" aria-hidden="true">@Avatar.Initials(Model.Group.Name)</span>
 </header>
@@ -47,18 +48,6 @@ else
     <div class="buttons head-actions">
         <a class="btn ghost" href="#invite">Invite friends</a>
     </div>
-}
-
-@if (Model.JoinSuggestion is { } sug)
-{
-    <a class="card suggest" href="/g/@sug.Group.Slug/join?from=@sug.Via.Slug">
-        <span class="suggest-icon" aria-hidden="true">↑</span>
-        <span class="suggest-text">
-            <strong>@sug.Via.Name is part of @sug.Group.Name</strong>
-            <span class="muted small">@sug.Members member@(sug.Members == 1 ? "" : "s"). See how you compare in the bigger group.</span>
-        </span>
-        <span class="btn primary">@(sug.Group.RequiresJoinApproval ? "Request to join" : "Join")</span>
-    </a>
 }
 
 @if (Model.Sections.Count > 1)
@@ -244,7 +233,7 @@ else
         @if (Model.Parent is not null)
         {
             <p class="small">
-                Part of <a href="/g/@Model.Parent.Slug">@Model.Parent.Name</a>. Your members are invited to join it.
+                Part of <a href="/g/@Model.Parent.Slug">@Model.Parent.Name</a>. Signed-in members count in its rankings; nobody follows it automatically.
                 @(Model.Group.ParentApproved ? "" : $"It lists {Model.Group.Name} once its admin agrees.")
             </p>
             <form method="post" action="@self?handler=UnlinkParent" class="inline" data-confirm="Stop linking @Model.Group.Name to @Model.Parent.Name?">
@@ -254,7 +243,7 @@ else
         }
         else
         {
-            <p class="muted small">Is @Model.Group.Name part of a bigger group, like a city or national one? Paste that group's link. Your members get a one-tap invite to join it; nobody is added automatically.</p>
+            <p class="muted small">Is @Model.Group.Name part of a bigger group, like a city or national one? Paste that group's link. Once its admin lists yours, signed-in members count in its rankings; nobody is added to its member list.</p>
             @if (Model.LinkError is not null)
             {
                 <p class="alert" role="alert">@Model.LinkError</p>
@@ -319,7 +308,7 @@ else
     <a class="btn ghost" href="/new?from=@Model.Group.Slug">Start a group with these stats</a>
     @if (Model.Me is not null)
     {
-        <form method="post" action="@self?handler=Leave" class="inline" data-confirm="Leave @Model.Group.Name? Your answers here are removed.">
+        <form method="post" action="@self?handler=Leave" class="inline" data-confirm="@(Model.Me?.UserId is not null ? $"Stop following {Model.Group.Name}? Your saved numbers stay on your account." : $"Leave {Model.Group.Name}? Your answers here are removed.")">
             @Html.AntiForgeryToken()
             <button class="link danger" type="submit">Leave group</button>
         </form>

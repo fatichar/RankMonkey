@@ -26,7 +26,10 @@ public class JoinModel(AppDb db, Visitor visitor) : PageModel
     public string Nickname { get; private set; } = "";
     public string? Error { get; private set; }
     public bool IsPending { get; private set; }
+    public bool SignedIn => visitor.IsSignedIn;
     public bool RequiresApproval => Group.RequiresJoinApproval && !visitor.Owns(Group);
+    /// <summary>Whether this group's place limit lets this visitor join.</summary>
+    public PlaceLimit.Result Limit { get; private set; } = new(PlaceLimit.Gate.Open, null, null);
 
     public async Task<IActionResult> OnGet(string slug)
     {
@@ -39,7 +42,7 @@ public class JoinModel(AppDb db, Visitor visitor) : PageModel
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await Load(slug) is { } done) return done;
-        if (IsPending || Error is not null) return Page();
+        if (IsPending || Error is not null || !Limit.IsOpen) return Page();
 
         Nickname = Request.Form["nickname"].ToString().Trim();
         if (Nickname.Length is < 1 or > 24)
@@ -119,11 +122,18 @@ public class JoinModel(AppDb db, Visitor visitor) : PageModel
         if (members.Any(m => m.DeviceId == visitor.DeviceId))
             Error = "This browser is already used by another member. Sign in to that account or use another browser.";
 
+        Limit = await PlaceLimit.Check(db, visitor, group);
+        if (!Limit.IsOpen) return null;
+
         if (RequiresApproval)
         {
             IsPending = await JoinRequests.ForVisitor(db, group.Id, visitor).AnyAsync();
             return null;
         }
+
+        // Signed-in people have one saved number per library stat, which counts here as soon as they follow.
+        // Only guests, whose answers belong to a group, are offered a choice of what to bring.
+        if (visitor.IsSignedIn) return null;
 
         // Answers this person gave to the same library stats in their other groups (latest first).
         var device = visitor.DeviceId;

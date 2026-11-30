@@ -50,6 +50,9 @@ public static class SignInCompletion
 
         db.Events.Add(new Event { Name = "signin", DeviceId = device, At = now });
         await db.SaveChangesAsync(cancellationToken);
+
+        // What they answered as a guest becomes their saved numbers, counted wherever they belong.
+        await PersonValues.Absorb(db, userId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 }

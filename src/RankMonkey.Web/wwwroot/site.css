@@ -174,9 +174,14 @@ input[type=checkbox] { accent-color: var(--acc); width: 18px; height: 18px; }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
 legend small { display: block; }
-.pack { margin-top: 1rem; }
-.pack-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
-.pack-head .link { font-size: .85rem; }
+.pack { margin-top: .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.pack-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 1rem; cursor: pointer; list-style: none; }
+.pack-head::-webkit-details-marker { display: none; }
+.pack-title { font-weight: 600; }
+.pack-title::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--muted); transition: transform .15s ease; }
+.pack[open] .pack-title::before { transform: rotate(90deg); }
+.pack-body { padding: 0 1rem 1rem; }
+.pack-body .pack-all { font-size: .85rem; margin-bottom: .6rem; display: inline-block; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -448,3 +453,7 @@ table.stats th { color: var(--muted); font-weight: 600; }
   .suggest { flex-wrap: wrap; }
   .suggest .btn { width: 100%; }
 }
+
+/* Home city picker: the status line only takes space when it says something. */
+[data-locate-status]:empty { display: none; }
+#place-limit[hidden] { display: none; }

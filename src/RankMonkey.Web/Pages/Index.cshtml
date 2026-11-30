@@ -13,6 +13,11 @@
     </a>
 }
 
+@foreach (var inv in Model.Invitations)
+{
+    <partial name="_InvitationCard" model="inv" />
+}
+
 @if (Model.Groups.Count == 0)
 {
 
@@ -55,11 +60,36 @@
 </section>
 </div>
 
-@if (Model.Groups.Count > 0)
+@if (Model.HomePlaces.Count > 0)
+{
+    <section>
+        <h2>Rankings where you live</h2>
+        <nav class="tabs" aria-label="Your place rankings">
+            @foreach (var p in Model.HomePlaces)
+            {
+                <a class="chip" href="/place/@p.Slug">@p.Name</a>
+            }
+        </nav>
+    </section>
+}
+
+@if (Model.Groups.Count > 0 || Model.FollowedPlaces.Count > 0)
 {
     <section>
         <h2>Your groups</h2>
         <ul class="more">
+            @foreach (var pl in Model.FollowedPlaces)
+            {
+                <li>
+                    <a class="card tile-row" href="/place/@pl.Slug">
+                        <span class="group-line">
+                            <span class="badge-mark small group-color-@(Avatar.Hue(pl.Slug))" aria-hidden="true">@Avatar.Initials(pl.Name)</span>
+                            <strong>@pl.Name</strong>
+                        </span>
+                        <span class="muted small">@pl.Kind ranking</span>
+                    </a>
+                </li>
+            }
             @foreach (var g in Model.Groups)
             {
                 <li>

@@ -40,10 +40,10 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StatId");
-
                     b.HasIndex("MemberId", "StatId")
                         .IsUnique();
+
+                    b.HasIndex("StatId", "Value");
 
                     b.ToTable("Answers");
                 });
@@ -114,6 +114,9 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<DateTime?>("ParentLinkedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PlaceId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("RequiresJoinApproval")
                         .HasColumnType("INTEGER");
 
@@ -131,10 +134,67 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.HasIndex("ParentGroupId");
 
+                    b.HasIndex("PlaceId");
+
                     b.HasIndex("Slug")
                         .IsUnique();
 
                     b.ToTable("Groups");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Invitation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromDeviceId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromNickname")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromShareCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FromUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("StatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ToUserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromDeviceId", "CreatedAt");
+
+                    b.HasIndex("FromUserId", "CreatedAt");
+
+                    b.HasIndex("GroupId", "ToUserId")
+                        .IsUnique();
+
+                    b.HasIndex("ToUserId", "Status");
+
+                    b.ToTable("Invitations");
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.JoinRequest", b =>
@@ -225,6 +285,161 @@ namespace RankMonkey.Web.Data.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("RankMonkey.Web.Data.NudgeDismissal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Target")
+                        .IsUnique();
+
+                    b.ToTable("NudgeDismissals");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.PersonValue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LibraryKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryKey", "Value");
+
+                    b.HasIndex("UserId", "LibraryKey")
+                        .IsUnique();
+
+                    b.ToTable("PersonValues");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.PersonValueHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LibraryKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LibraryKey");
+
+                    b.ToTable("PersonValueHistory");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Place", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ParentPlaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ParentPlaceId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Places");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.PlaceFollow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PlaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlaceId");
+
+                    b.HasIndex("UserId", "PlaceId")
+                        .IsUnique();
+
+                    b.ToTable("PlaceFollows");
+                });
+
             modelBuilder.Entity("RankMonkey.Web.Data.Stat", b =>
                 {
                     b.Property<int>("Id")
@@ -280,16 +495,38 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("CityPromptDismissedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("CountInPlaceRankings")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Email")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("HomeCityChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("HomeCityId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("InvitesOff")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ShowNameOnPlaceBoards")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("HomeCityId");
 
                     b.ToTable("Users");
                 });
@@ -340,6 +577,20 @@ namespace RankMonkey.Web.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ParentGroupId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RankMonkey.Web.Data.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.Invitation", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.JoinRequest", b =>
@@ -360,6 +611,23 @@ namespace RankMonkey.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RankMonkey.Web.Data.Place", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Place", null)
+                        .WithMany()
+                        .HasForeignKey("ParentPlaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.PlaceFollow", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Place", null)
+                        .WithMany()
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RankMonkey.Web.Data.Stat", b =>
                 {
                     b.HasOne("RankMonkey.Web.Data.Group", null)
@@ -367,6 +635,14 @@ namespace RankMonkey.Web.Data.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.User", b =>
+                {
+                    b.HasOne("RankMonkey.Web.Data.Place", null)
+                        .WithMany()
+                        .HasForeignKey("HomeCityId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.Group", b =>

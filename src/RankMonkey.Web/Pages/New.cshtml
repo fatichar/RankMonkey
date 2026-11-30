@@ -42,6 +42,19 @@
         </select>
     </label>
 
+    <label class="field">
+        <span>Where do members live?</span>
+        <select asp-for="LimitToPlace" data-reveals="place-limit">
+            <option value="false">Anywhere</option>
+            <option value="true">Only in a place I pick</option>
+        </select>
+        <small>For a local group, like a city running club. People join using their home city, so only people who live there can join. You can always take part yourself.</small>
+    </label>
+    <div id="place-limit" class="card stack">
+        <partial name="_HomeCityPicker" model="new HomePicker(Model.PlacePick, Required: false, AnyLevel: true)" />
+        <p class="muted small">Leave the city empty for a whole state, or the state too for a whole country.</p>
+    </div>
+
     <button class="btn primary wide" type="submit">Create group</button>
     <p class="muted small">Next you'll add your own answer, then get a link for your group chat.</p>
 </form>

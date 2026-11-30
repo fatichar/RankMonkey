@@ -22,4 +22,9 @@
     <ProjectReference Include="..\..\src\RankMonkey.Web\RankMonkey.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The real worldwide location list, so place tests check against the same data the app uses. -->
+    <None Include="..\..\src\RankMonkey.Web\wwwroot\data\locations\*.json" Link="locations\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

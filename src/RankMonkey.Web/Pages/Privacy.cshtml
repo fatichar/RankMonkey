@@ -16,9 +16,22 @@
         <li>A group is link-only unless its admin lists it in Discover. A listed group's name, member count and stat names can be found by anyone using RankMonkey. The admin decides whether people can join immediately or need approval. Search engines are asked not to index any group.</li>
         <li>When you request to join a group, its admin sees the name you provide and can approve or decline your request.</li>
         <li>We set one cookie with a random id so this device can come back to its answers. No account is needed.</li>
-        <li>Each group keeps its own answers and rankings. When you save a stat, you can choose other groups you've joined that use the same stat. Those groups receive the same answer only when you select them and save.</li>
-        <li>When you answer the same stat in another group or join a bigger group, we can suggest a previous answer. You choose whether to use it.</li>
-        <li>A group can say it's part of a bigger one (a local running club might be part of a regional league). That invites members to join the bigger group; nobody is added automatically.</li>
+        <li>Guests (not signed in) keep their answers inside the groups they joined. Custom stats that a group makes up for itself also stay inside that group.</li>
+    </ul>
+
+    <h2>Your saved numbers</h2>
+    <ul>
+        <li>When you are signed in, each stat from the library (plank time, steps and so on) has one number per person. You save it once and it is used by every group and place ranking that uses that stat. Every value you submit is kept so progress can be shown later.</li>
+        <li>A group can say it's part of a bigger one (a local running club might be part of a regional league). Once the bigger group's admin lists it, signed-in members of the smaller group are counted in the bigger group's rankings, once each, with their latest number. You are not added to the bigger group's member list and it does not appear in your groups unless you choose Follow.</li>
+        <li>In a group you don't follow, you appear without your name ("Member from Pune", or just "Member") unless you turn on "Show my name" in your profile. You still count towards the total and can see your own exact rank. A number entered through a private or approval-only group never reveals that group: boards show where a person lives, not where their number came from.</li>
+        <li>People who follow a group can tap Invite on an anonymous row. You then see an invitation the next time you open RankMonkey, with the inviter's name and your rank. The person who invited you is never told who you are. You get at most one invitation per group, a group can't invite you again for 90 days after you choose Not now, and you can turn invitations off in your profile.</li>
+    </ul>
+
+    <h2>Where you live</h2>
+    <ul>
+        <li>Signed-in people can choose a home city by picking their country, then state, then city. Only the city is saved; your state and country follow from it. We use it to count your numbers in the city, state and country rankings (which need sign-in), to filter group leaderboards by place, and to label you as "Member from Pune" where you are not named.</li>
+        <li>"Use my current location" is optional. Your browser asks your permission, then sends a rounded position (about 1 km) straight to BigDataCloud's free lookup service to find your country, state and city. RankMonkey never receives or stores your position, only the city you save.</li>
+        <li>When you save a stat we say which place rankings it counts towards, with a way to opt out. You can also opt out, change your city (at most once every 30 days) or show your name in your profile.</li>
     </ul>
 
     <h2>When you sign in</h2>
@@ -29,7 +42,7 @@
 
     <h2>Removing things</h2>
     <ul>
-        <li>You can remove any of your answers, or leave a group, at any time.</li>
+        <li>You can remove any of your answers, or leave a group, at any time. Removing a saved number removes it from every ranking.</li>
         <li>Whoever started a group can remove members, hide stats or delete the whole group.</li>
     </ul>
 
@@ -41,5 +54,8 @@
 
     <h2>What we measure</h2>
     <p>We count group opens, answers, share-button and status-picture clicks, and install-prompt responses to learn whether the product works. We don't use advertising trackers and we don't sell data. Fonts are loaded from Google Fonts.</p>
+
+    <h2>Location list</h2>
+    <p>The country, state and city lists are adapted from the <a href="https://github.com/dr5hn/countries-states-cities-database" rel="noopener">Countries States Cities Database</a> and are available under the <a href="/data/locations/LICENSE.txt">Open Database License (ODbL 1.0)</a>. See the <a href="/data/locations/README.md">changes</a> and the <a href="/data/locations/NOTICE-SOURCES.txt">source credits</a>.</p>
 </div>
 </div>

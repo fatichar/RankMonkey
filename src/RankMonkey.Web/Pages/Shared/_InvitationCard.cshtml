@@ -1,0 +1,24 @@
+@model Invites.Card
+@{
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<section class="card suggest nudge invitation">
+    <span class="suggest-text">
+        <strong>@Model.FromNickname from @Model.GroupName invited you.</strong>
+        <span class="muted small">@(Model.Rank is null ? "Follow it to see where you stand." : Model.Rank)</span>
+    </span>
+    <div class="buttons">
+        <form method="post" action="/actions?handler=AcceptInvite" class="inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button class="btn primary" type="submit">@(Model.RequiresApproval ? "Request to follow" : "Follow")</button>
+        </form>
+        <form method="post" action="/actions?handler=DeclineInvite" class="inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button class="link small" type="submit">Not now</button>
+        </form>
+    </div>
+</section>

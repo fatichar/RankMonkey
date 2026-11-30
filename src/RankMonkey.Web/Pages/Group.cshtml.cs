@@ -8,7 +8,7 @@ using RankMonkey.Web.Services;
 namespace RankMonkey.Web.Pages;
 
 /// <summary>A group's home: every stat with where you stand, plus invite and admin tools.</summary>
-public class GroupModel(AppDb db, Visitor visitor) : PageModel
+public class GroupModel(AppDb db, Visitor visitor, EventQueue events) : PageModel
 {
     public record Tile(Stat Stat, int Answered, Standing? Mine, double BeatenShare, bool IsNew);
 
@@ -31,7 +31,8 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
     /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
     public Member? Inviter { get; private set; }
     public Group? Parent { get; private set; }
-    public GroupLinks.Suggestion? JoinSuggestion { get; private set; }
+    /// <summary>The place this group is limited to, if any.</summary>
+    public Place? LimitPlace { get; private set; }
     public List<ChildGroup> Children { get; private set; } = [];
     public List<ChildGroup> PendingChildren { get; private set; } = [];
     public string? LinkError { get; private set; }
@@ -59,7 +60,7 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
         }
 
         if (Group.ParentGroupId is { } parentId) Parent = await db.Groups.FirstOrDefaultAsync(g => g.Id == parentId);
-        if (Me is not null) JoinSuggestion = await GroupLinks.NextParentToJoin(db, Group, visitor);
+        if (Group.PlaceId is { } placeId) LimitPlace = await db.Places.FirstOrDefaultAsync(p => p.Id == placeId);
 
         var children = await db.Groups
             .Where(g => g.ParentGroupId == Group.Id)
@@ -71,29 +72,52 @@ public class GroupModel(AppDb db, Visitor visitor) : PageModel
 
         if (!visitor.LooksLikeBot)
         {
-            db.Events.Add(new Event { Name = "open", GroupId = Group.Id, DeviceId = visitor.DeviceId, Via = Via, At = DateTime.UtcNow });
-            await db.SaveChangesAsync();
+            events.Add(new Event { Name = "open", GroupId = Group.Id, DeviceId = visitor.DeviceId, Via = Via, At = DateTime.UtcNow });
         }
 
         var stats = Group.Stats.Where(s => s.ArchivedAt == null).ToList();
         ActiveStats = stats.Count;
         var statIds = stats.Select(s => s.Id).ToList();
-        var answers = await db.Answers.Where(a => statIds.Contains(a.StatId)).ToListAsync();
-        var nicknames = Members.ToDictionary(m => m.Id, m => m.Nickname);
-        var answeredByMe = Me is null ? [] : answers.Where(a => a.MemberId == Me.Id).Select(a => a.StatId).ToHashSet();
+
+        // The group's own tree, found once. Everything below is counted in SQL: a tile needs only
+        // how many people answered and where the viewer stands, never the rows.
+        var groupIds = await Boards.SubtreeIds(db, Group.Id);
+        var user = visitor.UserId;
+        var counted = Me is not null || (user is not null && await db.Members.AnyAsync(m => groupIds.Contains(m.GroupId) && m.UserId == user));
+        var sharedMine = user is null || !counted
+            ? []
+            : await db.PersonValues.Where(v => v.UserId == user).ToDictionaryAsync(v => v.LibraryKey);
+        var myAnswers = Me is null
+            ? []
+            : await db.Answers.Where(a => a.MemberId == Me.Id && statIds.Contains(a.StatId)).ToDictionaryAsync(a => a.StatId);
 
         var weekAgo = DateTime.UtcNow.AddDays(-7);
         NewMembersThisWeek = Members.Count(m => m.JoinedAt >= weekAgo);
-        AnswersThisWeek = answers.Count(a => a.UpdatedAt >= weekAgo);
+        var keys = stats.Where(PersonValues.IsShareable).Select(s => s.LibraryKey!).Distinct().ToList();
+        AnswersThisWeek = await db.Answers.CountAsync(a => statIds.Contains(a.StatId) && a.UpdatedAt >= weekAgo)
+            + await db.PersonValues.CountAsync(v => keys.Contains(v.LibraryKey) && v.UpdatedAt >= weekAgo
+                && db.Members.Any(m => m.UserId == v.UserId && groupIds.Contains(m.GroupId)));
 
         foreach (var cat in Standings.ByCategory(stats))
         {
-            var tiles = cat.Select(s =>
+            var tiles = new List<Tile>();
+            foreach (var s in cat)
             {
-                var result = Standings.For(s, answers, nicknames, Me?.Id);
+                var scope = BoardScope.ForGroup(s, Group.Id, PersonValues.IsShareable(s) ? groupIds : [Group.Id]);
+                Cand? mine = null;
+                if (scope.Shared && user is not null)
+                {
+                    if (sharedMine.TryGetValue(s.LibraryKey!, out var pv) && pv.Kind == s.Kind && pv.Unit == s.Unit)
+                        mine = Cand.Of(user, null, null, pv.Value, pv.UpdatedAt);
+                }
+                else if (myAnswers.TryGetValue(s.Id, out var answer))
+                    mine = Cand.Of(null, Me!.Id, null, answer.Value, answer.UpdatedAt);
+
+                var measured = await Boards.Measure(db, scope, mine);
+                var share = measured.Mine is null ? 0 : measured.Total <= 1 ? 1 : (double)measured.Mine.BeatenCount / (measured.Total - 1);
                 var addedLater = s.CreatedAt > Group.CreatedAt.AddHours(1) && s.CreatedAt >= DateTime.UtcNow.AddDays(-14);
-                return new Tile(s, result.Answered, result.Mine, result.BeatenShare, addedLater && !answeredByMe.Contains(s.Id));
-            }).ToList();
+                tiles.Add(new Tile(s, measured.Total, measured.Mine, share, addedLater && mine is null));
+            }
             Sections.Add((cat.Key, tiles));
         }
 

@@ -41,32 +41,4 @@ public static partial class GroupLinks
         }
         return null;
     }
-
-    public record Suggestion(Group Group, int Members, Group Via);
-
-    /// <summary>
-    /// The nearest bigger group above <paramref name="group"/> that this visitor hasn't joined,
-    /// so Baner members are offered Pune, and once in Pune, Maharashtra.
-    /// </summary>
-    public static async Task<Suggestion?> NextParentToJoin(AppDb db, Group group, Visitor visitor)
-    {
-        var device = visitor.DeviceId;
-        var user = visitor.UserId;
-        var child = group;
-        var seen = new HashSet<int> { group.Id };
-
-        for (var depth = 0; child.ParentGroupId is { } parentId && depth < MaxDepth; depth++)
-        {
-            if (!seen.Add(parentId)) return null;
-            var parent = await db.Groups.FirstOrDefaultAsync(g => g.Id == parentId);
-            if (parent is null) return null;
-
-            var isMember = await db.Members.AnyAsync(m => m.GroupId == parent.Id
-                && ((user != null && m.UserId == user) || (m.DeviceId == device && (m.UserId == null || m.UserId == user))));
-            if (!isMember)
-                return new Suggestion(parent, await db.Members.CountAsync(m => m.GroupId == parent.Id), child);
-            child = parent;
-        }
-        return null;
-    }
 }

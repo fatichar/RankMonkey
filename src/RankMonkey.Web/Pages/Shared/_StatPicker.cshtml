@@ -8,17 +8,21 @@
 
 <fieldset class="picker" data-max="@remaining">
     <legend>
-        Pick the stats
-        <small>Start with a few. You can add more any time.</small>
+        Pick the stats <span class="picked-total muted small" data-picked-total></span>
+        <small>Start with a few. Open a category to see its stats. You can add more any time.</small>
     </legend>
 
     @foreach (var group in options.GroupBy(m => m.Category))
     {
-        <div class="pack">
-            <div class="pack-head">
-                <h3>@group.Key</h3>
+        // Categories start closed so the rest of the form stays in view; any with a picked stat start open.
+        var picked = group.Count(m => Model.Existing.Contains(m.Key) || Model.Selected.Contains(m.Key));
+        <details class="pack" open="@(picked > 0)">
+            <summary class="pack-head">
+                <span class="pack-title">@group.Key</span>
+                <span class="pack-count muted small" data-pack-count>@(picked > 0 ? $"{picked} picked" : $"{group.Count()} stats")</span>
+            </summary>
+            <div class="pack-body">
                 <button type="button" class="link pack-all">Add all</button>
-            </div>
             <div class="chips">
                 @foreach (var m in group)
                 {
@@ -31,7 +35,8 @@
                     </label>
                 }
             </div>
-        </div>
+            </div>
+        </details>
     }
 </fieldset>
 

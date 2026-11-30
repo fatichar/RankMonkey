@@ -17,6 +17,9 @@ builder.Services.AddRazorPages();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Visitor>();
 builder.Services.AddScoped<Discovery>();
+builder.Services.AddSingleton(LocationData.ForWebRoot(builder.Environment.WebRootPath));
+builder.Services.AddSingleton<EventQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<EventQueue>());
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=rankmonkey.db"));
 
@@ -94,7 +97,7 @@ using (var scope = app.Services.CreateScope())
     {
         if (!app.Environment.IsDevelopment())
             throw new InvalidOperationException("--seed only runs in Development. It deletes every group.");
-        await DevSeed.Run(db);
+        await DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<LocationData>());
         app.Logger.LogInformation("Seeded sample data. Open /dev/as to browse as someone.");
     }
 }
@@ -105,6 +108,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.Use(RequestTiming.Measure);
 app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
@@ -125,6 +129,16 @@ if (app.Environment.IsDevelopment())
         {
             HttpOnly = true, IsEssential = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(365),
         });
+
+        // Seeded people with an account are signed in as that account, so their saved numbers and city apply.
+        var account = await db.Users.FirstOrDefaultAsync(u => u.Id == DevSeed.UserIdFor(device));
+        if (account is not null)
+        {
+            var identity = new ClaimsIdentity(CookieAuthenticationDefaults.AuthenticationScheme);
+            identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, account.Id));
+            if (account.Name is not null) identity.AddClaim(new Claim(ClaimTypes.Name, account.Name));
+            await ctx.SignInAsync(new ClaimsPrincipal(identity));
+        }
         var persona = DevSeed.Personas.FirstOrDefault(p => p.DeviceId == device);
         var start = persona is null ? null : await DevSeed.StartUrl(db, persona);
         return Results.Redirect(SignInCompletion.SafeReturnUrl(to ?? start ?? "/"));
@@ -174,6 +188,7 @@ app.MapPost("/e", async (ClientEvent e, AppDb db, Visitor visitor) =>
     return Results.NoContent();
 });
 
+RequestTiming.WarmUpAfterStart(app);
 app.Run();
 
 record ClientEvent(string Name, string? Slug, int? StatId);

@@ -43,13 +43,33 @@
     });
   }
 
+  // A yes/no select that shows a section only when it's "true" (the section stays visible without JavaScript).
+  document.querySelectorAll('select[data-reveals]').forEach(function (select) {
+    var target = document.getElementById(select.dataset.reveals);
+    if (!target) return;
+    function show() { target.hidden = select.value !== 'true'; }
+    select.addEventListener('change', show);
+    show();
+  });
+
   // Stat picker: stay within the group's limit, and "Add all" per category.
   document.querySelectorAll('fieldset.picker').forEach(function (picker) {
     var max = parseInt(picker.dataset.max, 10);
     var boxes = Array.prototype.slice.call(picker.querySelectorAll('input[type=checkbox]:not([data-locked="1"])'));
+    var total = picker.querySelector('[data-picked-total]');
     function sync() {
       var full = boxes.filter(function (b) { return b.checked; }).length >= max;
       boxes.forEach(function (b) { b.disabled = full && !b.checked; });
+      // Closed categories still say how many of their stats are picked.
+      var all = 0;
+      picker.querySelectorAll('.pack').forEach(function (pack) {
+        var inPack = pack.querySelectorAll('input[type=checkbox]');
+        var n = Array.prototype.filter.call(inPack, function (b) { return b.checked; }).length;
+        all += n;
+        var count = pack.querySelector('[data-pack-count]');
+        if (count) count.textContent = n > 0 ? n + ' picked' : inPack.length + ' stats';
+      });
+      if (total) total.textContent = all > 0 ? '· ' + all + ' picked' : '';
     }
     boxes.forEach(function (b) { b.addEventListener('change', sync); });
     picker.querySelectorAll('.pack').forEach(function (pack) {
@@ -63,15 +83,6 @@
       });
     });
     sync();
-  });
-
-  document.querySelectorAll('[data-matching-stats]').forEach(function (fieldset) {
-    var selectAll = fieldset.querySelector('[data-select-matching-stats]');
-    if (!selectAll) return;
-    selectAll.hidden = false;
-    selectAll.addEventListener('click', function () {
-      fieldset.querySelectorAll('input[type=checkbox]').forEach(function (box) { box.checked = true; });
-    });
   });
 
   // Share blocks.

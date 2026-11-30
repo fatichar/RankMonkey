@@ -1,31 +1,27 @@
 @page "/profile"
-@using System.Security.Claims
-@using Microsoft.AspNetCore.Authorization
-@using Microsoft.AspNetCore.Mvc
-@attribute [Authorize]
-@attribute [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-@{
-    ViewData["Title"] = "Profile";
-    var name = User.FindFirstValue(ClaimTypes.Name);
-    var email = User.FindFirstValue(ClaimTypes.Email);
-}
+@model ProfileModel
 
 <div class="narrow">
     <h1 class="display">Profile</h1>
 
+    @if (Model.Note is not null)
+    {
+        <p class="alert" role="status">@Model.Note</p>
+    }
+
     <dl class="card stack profile-details">
-        @if (!string.IsNullOrWhiteSpace(name))
+        @if (!string.IsNullOrWhiteSpace(Model.Name))
         {
             <div>
                 <dt class="muted small">Name</dt>
-                <dd>@name</dd>
+                <dd>@Model.Name</dd>
             </div>
         }
-        @if (!string.IsNullOrWhiteSpace(email))
+        @if (!string.IsNullOrWhiteSpace(Model.Email))
         {
             <div>
                 <dt class="muted small">Email</dt>
-                <dd>@email</dd>
+                <dd>@Model.Email</dd>
             </div>
         }
         <div>
@@ -33,6 +29,32 @@
             <dd>Google</dd>
         </div>
     </dl>
+
+    @if (Model.Account is { } account)
+    {
+        <form method="post" asp-page-handler="Settings" class="card stack">
+            <h2>Where you live</h2>
+            <partial name="_HomeCityPicker" model="new HomePicker(Model.Home, Required: false)" />
+            <p class="muted small">
+                Your city puts your numbers in your city, state and country rankings.
+                You can change it once every 30 days@(Model.NextCityChange is { } next ? $". Next change: {next:d MMMM yyyy}" : "").
+            </p>
+
+            <label class="check">
+                <input type="checkbox" name="countInPlaces" value="true" checked="@account.CountInPlaceRankings" />
+                <span>Count my numbers in city, state and country rankings</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="showName" value="true" checked="@account.ShowNameOnPlaceBoards" />
+                <span>Show my name on city and state boards, and on boards of groups I don't follow. Otherwise I show as "Member from @(Model.HomeCity ?? "your city")".</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="invitesOff" value="true" checked="@account.InvitesOff" />
+                <span>Turn off invitations to follow groups</span>
+            </label>
+            <button class="btn primary" type="submit">Save</button>
+        </form>
+    }
 
     <form method="post" asp-page="/Index" asp-page-handler="SignOut">
         <button class="btn ghost" type="submit">Sign out</button>

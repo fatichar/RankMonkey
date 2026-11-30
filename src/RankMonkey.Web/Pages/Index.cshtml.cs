@@ -11,7 +11,14 @@ public class IndexModel(AppDb db, Visitor visitor, IWebHostEnvironment env, Disc
 {
     public record GroupLink(string Slug, string Name, int Members, int Stats, bool IsOwner);
 
+    public record PlaceLink(string Slug, string Name, string Kind);
+
+    /// <summary>Only groups this person follows (or started). Groups they are merely counted in never appear here.</summary>
     public List<GroupLink> Groups { get; private set; } = [];
+    public List<PlaceLink> FollowedPlaces { get; private set; } = [];
+    /// <summary>The signed-in person's city, state and country, linking to their place rankings.</summary>
+    public List<PlaceLink> HomePlaces { get; private set; } = [];
+    public List<Invites.Card> Invitations { get; private set; } = [];
 
     /// <summary>Development only: how many groups exist that this browser isn't part of.</summary>
     public int SampleGroups { get; private set; }
@@ -38,6 +45,17 @@ public class IndexModel(AppDb db, Visitor visitor, IWebHostEnvironment env, Disc
                 g.OwnerDeviceId == device || (user != null && g.OwnerUserId == user)))
             .Take(50)
             .ToListAsync();
+
+        if (user is not null)
+        {
+            var places = await db.Places.ToListAsync();
+            var followed = await db.PlaceFollows.Where(f => f.UserId == user).Select(f => f.PlaceId).ToListAsync();
+            FollowedPlaces = places.Where(p => followed.Contains(p.Id)).OrderBy(p => p.Kind).ThenBy(p => p.Name)
+                .Select(p => new PlaceLink(p.Slug, p.Name, p.Kind.ToString())).ToList();
+            var home = await db.Users.Where(u => u.Id == user).Select(u => u.HomeCityId).FirstOrDefaultAsync();
+            HomePlaces = Places.Chain(places, home).Select(p => new PlaceLink(p.Slug, p.Name, p.Kind.ToString())).ToList();
+            Invitations = await Invites.CardsFor(db, user);
+        }
 
         if (env.IsDevelopment() && Groups.Count == 0)
             SampleGroups = await db.Groups.CountAsync();
