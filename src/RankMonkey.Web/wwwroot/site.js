@@ -65,6 +65,15 @@
     sync();
   });
 
+  document.querySelectorAll('[data-matching-stats]').forEach(function (fieldset) {
+    var selectAll = fieldset.querySelector('[data-select-matching-stats]');
+    if (!selectAll) return;
+    selectAll.hidden = false;
+    selectAll.addEventListener('click', function () {
+      fieldset.querySelectorAll('input[type=checkbox]').forEach(function (box) { box.checked = true; });
+    });
+  });
+
   // Share blocks.
   document.querySelectorAll('section.share').forEach(function (share) {
     var url = share.dataset.url;

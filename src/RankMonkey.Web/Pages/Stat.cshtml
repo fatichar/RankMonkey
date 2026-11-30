@@ -9,6 +9,11 @@
 
 <a class="crumb" href="/g/@Model.Group.Slug">@Model.Group.Name</a>
 
+@if (Model.AlsoUpdatedCount > 0)
+{
+    <p class="alert" role="status">Answer saved here and in @Model.AlsoUpdatedCount other group@(Model.AlsoUpdatedCount == 1 ? "" : "s").</p>
+}
+
 @if (Model.ShowForm)
 {
     <section class="join narrow">
@@ -77,6 +82,26 @@
             else
             {
                 <p class="muted small">Answering as <strong>@Model.Me.Nickname</strong>. @(Model.Group.RequiresJoinApproval ? "Group members can see your answer." : "Anyone with the link can join and see your answer.")</p>
+            }
+
+            @if (Model.MatchingStats.Count > 0)
+            {
+                <fieldset class="card reuse" data-matching-stats>
+                    <legend>Also save in these groups</legend>
+                    <p class="muted small">Each group you select will get this answer and calculate its own ranking.</p>
+                    @if (Model.MatchingStats.Count > 1)
+                    {
+                        <button type="button" class="link small" data-select-matching-stats hidden>Select all</button>
+                    }
+                    @foreach (var match in Model.MatchingStats)
+                    {
+                        <label class="check reuse-row">
+                            <input type="checkbox" name="AlsoUpdate" value="@match.StatId" checked="@Model.AlsoUpdate.Contains(match.StatId)" />
+                            <span class="reuse-name">@match.GroupName</span>
+                            <span class="muted small">@(match.Answer is null ? "No answer yet" : ValueFormat.Display(match.Answer.Value, stat.Kind, stat.Unit))</span>
+                        </label>
+                    }
+                </fieldset>
             }
 
             <button class="btn primary wide" type="submit">

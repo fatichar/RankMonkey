@@ -27,7 +27,8 @@ function browser() {
     return async function request(path, status, form) {
         const response = await fetch(new URL(path, base), {
             method: form ? "POST" : "GET",
-            body: form ? new URLSearchParams({ ...form, __RequestVerificationToken: token }) : undefined,
+            body: form ? new URLSearchParams(Object.entries({ ...form, __RequestVerificationToken: token })
+                .flatMap(([key, values]) => [].concat(values).map(value => [key, value]))) : undefined,
             headers: { Cookie: [...cookies.values()].join("; ") },
             redirect: "manual",
             signal: AbortSignal.timeout(5000),
@@ -126,6 +127,44 @@ try {
     assert.match(copied.html, /Years vegan/);
     assert.match(copied.html, /value="yearsvegan"\s+checked/);
     console.log("Public suggestions and existing stat templates smoke test passed.");
+
+    const athlete = browser();
+    const challenges = {};
+    for (const name of ["Source Gym", "Evening Gym", "Weekend Gym", "Lunch Gym", "Other Gym"]) {
+        const created = await owner("/new", 302, { Name: name, Keys: "pushups" });
+        challenges[name] = created.location.split("?")[0];
+        if (name === "Other Gym") continue;
+
+        const join = challenges[name].split("/s/")[0] + "/join";
+        await athlete(join, 200);
+        await athlete(join, 302, { nickname: "Athlete" });
+    }
+    const [source, evening, weekend, lunch, outside] = Object.values(challenges);
+    const statId = path => path.split("/").at(-1);
+    const selected = [statId(evening), statId(weekend)];
+    await athlete(evening, 200);
+    await athlete(`${evening}?handler=Answer`, 302, { value: "15" });
+    const answerForm = await athlete(source, 200);
+    assert.match(answerForm.html, /Also save in these groups/);
+    assert.match(answerForm.html, /Evening Gym/);
+    assert.match(answerForm.html, /Lunch Gym/);
+    assert.doesNotMatch(answerForm.html, /Other Gym/);
+    assert.doesNotMatch(answerForm.html, /name="AlsoUpdate"[^>]*checked/);
+
+    const confirmation = await athlete(`${source}?handler=Answer`, 200, { value: "125", AlsoUpdate: selected });
+    assert.match(confirmation.html, /exceptional number/);
+    assert.match(confirmation.html, new RegExp(`value="${statId(weekend)}" checked`));
+    await athlete(`${source}?handler=Answer`, 302, { value: "35", AlsoUpdate: selected });
+    assert.match((await athlete(source, 200)).html, /saved here and in 2 other groups/);
+    for (const path of [source, evening, weekend]) {
+        assert.match((await athlete(`${path}?edit=true`, 200)).html, /name="value" value="35"/);
+    }
+    assert.doesNotMatch((await athlete(lunch, 200)).html, /Update your answer/);
+
+    const unavailable = await athlete(`${source}?handler=Answer`, 200, { value: "40", AlsoUpdate: statId(outside) });
+    assert.match(unavailable.html, /Some selected groups are no longer available/);
+    assert.match((await athlete(`${source}?edit=true`, 200)).html, /name="value" value="35"/);
+    console.log("Cross-group answer smoke test passed.");
 } catch (error) {
     console.error(logs);
     throw error;

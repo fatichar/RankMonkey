@@ -12,11 +12,14 @@ namespace RankMonkey.Web.Pages;
 public class StatModel(AppDb db, Visitor visitor) : PageModel
 {
     public record OtherStat(Stat Stat, int Answered);
+    public record MatchingStat(int StatId, string GroupName, int GroupId, int MemberId, Answer? Answer);
 
     [BindProperty(SupportsGet = true)] public string? Via { get; set; }
     [BindProperty(SupportsGet = true)] public bool Edit { get; set; }
     /// <summary>Set right after the creator makes the group.</summary>
     [BindProperty(SupportsGet = true)] public bool First { get; set; }
+    [BindProperty] public List<int> AlsoUpdate { get; set; } = [];
+    [TempData] public int AlsoUpdatedCount { get; set; }
 
     public Group Group { get; private set; } = null!;
     public Stat Stat { get; private set; } = null!;
@@ -31,6 +34,7 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
     public string Input { get; private set; } = "";
     public bool Prefilled { get; private set; }
     public string Nickname { get; private set; } = "";
+    public List<MatchingStat> MatchingStats { get; private set; } = [];
 
     public StatResult Result { get; private set; } = null!;
     public List<OtherStat> MoreStats { get; private set; } = [];
@@ -54,7 +58,11 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
         }
 
         ShowForm = MyAnswer is null || Edit;
-        if (ShowForm) await Prefill();
+        if (ShowForm)
+        {
+            await Prefill();
+            MatchingStats = await FindMatchingStats(HttpContext.RequestAborted);
+        }
         else await BuildResult();
         return Page();
     }
@@ -90,6 +98,14 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
                 NeedsConfirm = true;
         }
 
+        if (AlsoUpdate.Count > 0 || Error is not null || NeedsConfirm)
+            MatchingStats = await FindMatchingStats(cancellationToken);
+
+        var selected = AlsoUpdate.ToHashSet();
+        var destinations = MatchingStats.Where(m => selected.Contains(m.StatId)).ToList();
+        if (destinations.Count != selected.Count)
+            Error ??= "Some selected groups are no longer available. Review your choices and save again.";
+
         if (Error is not null || NeedsConfirm)
         {
             if (Error is not null) NeedsConfirm = false;
@@ -112,37 +128,66 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
                 JoinedAt = now,
             };
             db.Members.Add(Me);
-        }
-
-        var isNewAnswer = MyAnswer is null;
-        if (MyAnswer is null)
-        {
-            MyAnswer = new Answer { StatId = Stat.Id, Value = value, CreatedAt = now, UpdatedAt = now };
-            Me.Answers.Add(MyAnswer);
-        }
-        else
-        {
-            MyAnswer.Value = value;
-            MyAnswer.UpdatedAt = now;
-        }
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Past values are kept so we can show personal progress later.
-        db.ValueHistory.Add(new ValueHistory { MemberId = Me.Id, StatId = Stat.Id, Value = value, At = now });
-        if (joined)
-        {
+            await db.SaveChangesAsync(cancellationToken);
             await JoinRequests.ForVisitor(db, Group.Id, visitor).ExecuteDeleteAsync(cancellationToken);
             db.Events.Add(new Event { Name = "join", GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now });
         }
-        db.Events.Add(new Event
-        {
-            Name = isNewAnswer ? "answer" : "answer_updated",
-            GroupId = Group.Id, StatId = Stat.Id, DeviceId = visitor.DeviceId, Via = Via, At = now,
-        });
+
+        SaveAnswer(Group.Id, Stat.Id, Me.Id, MyAnswer, value, now, Via);
+        foreach (var destination in destinations)
+            SaveAnswer(destination.GroupId, destination.StatId, destination.MemberId, destination.Answer, value, now, via: null);
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        if (destinations.Count > 0) AlsoUpdatedCount = destinations.Count;
 
         return Redirect($"/g/{Group.Slug}/s/{Stat.Id}");
+    }
+
+    private void SaveAnswer(int groupId, int statId, int memberId, Answer? answer, double value, DateTime now, string? via)
+    {
+        var isNew = answer is null;
+        if (answer is null)
+            db.Answers.Add(new Answer { MemberId = memberId, StatId = statId, Value = value, CreatedAt = now, UpdatedAt = now });
+        else
+        {
+            answer.Value = value;
+            answer.UpdatedAt = now;
+        }
+
+        db.ValueHistory.Add(new ValueHistory { MemberId = memberId, StatId = statId, Value = value, At = now });
+        db.Events.Add(new Event
+        {
+            Name = isNew ? "answer" : "answer_updated",
+            GroupId = groupId, StatId = statId, DeviceId = visitor.DeviceId, Via = via, At = now,
+        });
+    }
+
+    private async Task<List<MatchingStat>> FindMatchingStats(CancellationToken cancellationToken)
+    {
+        if (Stat.LibraryKey is null) return [];
+
+        return await (
+            from stat in db.Stats
+            join member in VisitorMemberships() on stat.GroupId equals member.GroupId
+            join targetGroup in db.Groups on stat.GroupId equals targetGroup.Id
+            join answer in db.Answers on new { MemberId = member.Id, StatId = stat.Id }
+                equals new { answer.MemberId, answer.StatId } into memberAnswers
+            from answer in memberAnswers.DefaultIfEmpty()
+            where stat.GroupId != Group.Id && stat.ArchivedAt == null && stat.LibraryKey == Stat.LibraryKey
+                  && stat.Kind == Stat.Kind && stat.Unit == Stat.Unit
+            orderby targetGroup.Name, stat.Id
+            select new MatchingStat(stat.Id, targetGroup.Name, targetGroup.Id, member.Id, answer)).ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Member> VisitorMemberships()
+    {
+        var device = visitor.DeviceId;
+        var user = visitor.UserId;
+        return db.Members.Where(m =>
+            (user != null && m.UserId == user) ||
+            (m.DeviceId == device && m.UserId == null &&
+                (user == null || !db.Members.Any(other => other.GroupId == m.GroupId && other.UserId == user))));
     }
 
     public async Task<IActionResult> OnPostRemoveAnswer(string slug, int id)
@@ -192,9 +237,7 @@ public class StatModel(AppDb db, Visitor visitor) : PageModel
             return;
         }
 
-        var device = visitor.DeviceId;
-        var user = visitor.UserId;
-        var mine = db.Members.Where(m => m.DeviceId == device || (user != null && m.UserId == user));
+        var mine = VisitorMemberships();
 
         if (Me is null)
             Nickname = await mine.OrderByDescending(m => m.JoinedAt).Select(m => m.Nickname).FirstOrDefaultAsync()
