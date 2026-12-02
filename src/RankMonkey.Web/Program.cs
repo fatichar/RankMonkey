@@ -41,6 +41,12 @@ var auth = builder.Services
         o.LoginPath = "/signin";
         o.ExpireTimeSpan = TimeSpan.FromDays(90);
         o.SlidingExpiration = true;
+        // Without IsPersistent the cookie has no Expires and is dropped when the browser closes.
+        o.Events.OnSigningIn = ctx =>
+        {
+            ctx.Properties.IsPersistent = true;
+            return Task.CompletedTask;
+        };
     });
 if (googleEnabled)
 {
