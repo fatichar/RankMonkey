@@ -85,9 +85,13 @@
     </aside>
 
     <script src="~/site.js" asp-append-version="true"></script>
-    @if (Context.Request.Path.Value?.Contains("/s/") == true)
+    @if (Context.Request.Path.Value is { } requestPath && requestPath.StartsWith("/g/", StringComparison.Ordinal))
     {
         <script src="~/story.js" asp-append-version="true"></script>
+    }
+    @if (string.Equals(Context.Request.Path.Value?.TrimEnd('/'), "/profile", StringComparison.OrdinalIgnoreCase))
+    {
+        <script src="~/profile.js" asp-append-version="true"></script>
     }
 </body>
 </html>

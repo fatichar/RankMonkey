@@ -124,6 +124,20 @@ app.Use(Visitor.EnsureDevice);
 
 app.MapRazorPages();
 
+// Profile photos. The key is random and changes with every upload, so the answer can be cached for good.
+app.MapGet("/photo/{key}", async (string key, HttpContext ctx, AppDb db) =>
+{
+    if (key.Length != Photos.KeyLength || !key.All(char.IsAsciiLetterOrDigit)) return Results.NotFound();
+    var photo = await (from u in db.Users
+                       where u.PhotoKey == key
+                       join p in db.UserPhotos on u.Id equals p.UserId
+                       select new { p.Data, p.ContentType }).FirstOrDefaultAsync();
+    if (photo is null) return Results.NotFound();
+    ctx.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(photo.Data, photo.ContentType);
+});
+
 if (app.Environment.IsDevelopment())
 {
     // Browse as any seeded person by switching this browser's device cookie.
@@ -176,7 +190,7 @@ app.MapGet("/signin/done", async (string? returnUrl, HttpContext ctx, AppDb db, 
 });
 
 // Client-side events: share-button clicks and the install prompt.
-string[] clientEvents = ["share_whatsapp", "share_copy", "share_native", "install_prompt_shown", "install_accepted", "install_dismissed", "installed", "share_status", "story_saved"];
+string[] clientEvents = ["share_whatsapp", "share_copy", "share_native", "install_prompt_shown", "install_accepted", "install_dismissed", "installed", "share_status", "story_saved", "invite_picture_shared", "invite_picture_saved"];
 app.MapPost("/e", async (ClientEvent e, AppDb db, Visitor visitor) =>
 {
     if (!clientEvents.Contains(e.Name)) return Results.BadRequest();

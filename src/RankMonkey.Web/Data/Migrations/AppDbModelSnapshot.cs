@@ -521,6 +521,15 @@ namespace RankMonkey.Web.Data.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhotoKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PhotoX")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PhotoY")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ShowNameOnPlaceBoards")
                         .HasColumnType("INTEGER");
 
@@ -528,7 +537,31 @@ namespace RankMonkey.Web.Data.Migrations
 
                     b.HasIndex("HomeCityId");
 
+                    b.HasIndex("PhotoKey")
+                        .IsUnique();
+
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("RankMonkey.Web.Data.UserPhoto", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserPhotos");
                 });
 
             modelBuilder.Entity("RankMonkey.Web.Data.ValueHistory", b =>

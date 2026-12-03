@@ -92,7 +92,7 @@ public static class Invites
             : (await db.Invitations.Where(i => i.GroupId == groupId && i.Status == InvitationStatus.Pending && userIds.Contains(i.ToUserId))
                 .Select(i => i.ToUserId).ToListAsync(cancellationToken)).ToHashSet();
 
-    public record Card(int Id, string GroupSlug, string GroupName, string FromNickname, string? Rank, bool RequiresApproval);
+    public record Card(int Id, string GroupSlug, string GroupName, string FromNickname, string? Rank, bool RequiresApproval, PhotoRef? FromPhoto = null);
 
     /// <summary>Invitations waiting for this person, newest first, with their rank in the inviting group when they have one.</summary>
     public static async Task<List<Card>> CardsFor(AppDb db, string userId, CancellationToken cancellationToken = default)
@@ -103,9 +103,10 @@ public static class Invites
             where i.ToUserId == userId && i.Status == InvitationStatus.Pending
                   && !db.Members.Any(m => m.GroupId == g.Id && m.UserId == userId)
             orderby i.CreatedAt descending
-            select new { i.Id, i.StatId, i.FromNickname, Group = g })
+            select new { i.Id, i.StatId, i.FromNickname, i.FromUserId, Group = g })
             .Take(ShownAtOnce).ToListAsync(cancellationToken);
 
+        var photos = await Photos.For(db, pending.Where(p => p.FromUserId != null).Select(p => p.FromUserId!).Distinct().ToList(), cancellationToken);
         var cards = new List<Card>();
         foreach (var p in pending)
         {
@@ -118,7 +119,8 @@ public static class Invites
                 if (measured.Mine is { } m)
                     rank = $"You're {ValueFormat.Ordinal(m.Rank)} of {m.Total} for {stat.Name.ToLowerInvariant()} there.";
             }
-            cards.Add(new Card(p.Id, p.Group.Slug, p.Group.Name, p.FromNickname, rank, p.Group.RequiresJoinApproval));
+            cards.Add(new Card(p.Id, p.Group.Slug, p.Group.Name, p.FromNickname, rank, p.Group.RequiresJoinApproval,
+                p.FromUserId is { } sender ? photos.GetValueOrDefault(sender) : null));
         }
         return cards;
     }

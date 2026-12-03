@@ -3,6 +3,7 @@
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
 }
 <section class="card suggest nudge invitation">
+    <partial name="_Avatar" model="new AvatarView(Model.FromNickname, Model.FromPhoto, 40)" />
     <span class="suggest-text">
         <strong>@Model.FromNickname from @Model.GroupName invited you.</strong>
         <span class="muted small">@(Model.Rank is null ? "Follow it to see where you stand." : Model.Rank)</span>

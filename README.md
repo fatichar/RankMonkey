@@ -74,7 +74,9 @@ A group can also be **limited to a place** (a city, a state or a whole country) 
 
 Group admins choose whether anyone who finds the group can join immediately or needs approval. Anyone can join immediately by default. When approval is required, the **Joining** section on the group page lets the admin approve or decline requests. Members keep their access when the admin changes the setting.
 
-Share links carry the sharer's code (`?via=`), so the person who opens one sees who invited them. The stat page can also draw a 1080×1920 picture of your rank (`wwwroot/story.js`) for WhatsApp status or an Instagram story: phones get the share sheet, desktops a download.
+**Profile photo.** A signed-in person can add a photo on the Profile page. The browser shrinks it to 1024 px JPEG before upload (the server accepts JPEG, PNG or WebP up to 2 MB, checked by content, and keeps it in the `UserPhotos` table, served at `/photo/{key}` with a new random key per upload). They tap the part of the photo to keep in the middle of the circle (arrow keys work too, and "Centre photo" resets it). It is saved as `PhotoX`/`PhotoY` and applied as `object-position` wherever the photo is shown in a circle: the profile, invitations and the "invited you" cards, and the pictures below.
+
+Share links carry the sharer's code (`?via=`), so the person who opens one sees who invited them. The stat page can also draw a 1080×1920 picture of your rank (`wwwroot/story.js`) for WhatsApp status or an Instagram story: phones get the share sheet, desktops a download. It carries the sharer's photo in a circle. The group page can draw a similar picture for inviting people: the inviter's photo and name, the group, and a compact list of where they stand in each of the group's stats (`wwwroot/story.js`, built in `GroupModel.BuildInviteCard`).
 
 ## Install as an app
 

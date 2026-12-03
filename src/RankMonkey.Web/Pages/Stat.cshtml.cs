@@ -49,6 +49,7 @@ public class StatModel(AppDb db, Visitor visitor, IDataProtectionProvider protec
     public string? ShareTextWithRank { get; private set; }
     /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
     public Member? Inviter { get; private set; }
+    public PhotoRef? InviterPhoto { get; private set; }
 
     public List<Filter> Filters { get; private set; } = [];
     public string? FilterLabel { get; private set; }
@@ -204,6 +205,7 @@ public class StatModel(AppDb db, Visitor visitor, IDataProtectionProvider protec
 
         if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
         if (Me is null && Via is not null) Inviter = Members.FirstOrDefault(m => m.ShareCode == Via);
+        if (Inviter?.UserId is { } inviterUser) InviterPhoto = (await Photos.For(db, [inviterUser])).GetValueOrDefault(inviterUser);
 
         var total = (await Boards.Measure(db, scope, null)).Total;
         ViewData["Title"] = $"{stat.Name} · {group.Name}";
@@ -351,7 +353,8 @@ public class StatModel(AppDb db, Visitor visitor, IDataProtectionProvider protec
     /// <summary>What the status/story picture shows. Only this person's own name and number go on it.</summary>
     public record StoryCard(
         string Group, string Stat, bool Neutral, string? Rank, int Total, double Share,
-        string Headline, string Sub, string Value, string Name, string Challenge, string Link, string ShareText);
+        string Headline, string Sub, string Value, string Name, string Challenge, string Link, string ShareText,
+        string? Photo = null, int PhotoX = 50, int PhotoY = 50);
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -360,6 +363,7 @@ public class StatModel(AppDb db, Visitor visitor, IDataProtectionProvider protec
     private StoryCard BuildStoryCard(StatResult result)
     {
         var mine = result.Mine!;
+        var photo = PhotoRef.Of(user);
         var value = ValueFormat.Display(mine.Value, Stat.Kind, Stat.Unit);
         var neutral = Stat.Direction == Direction.Neutral;
         string headline, sub;
@@ -379,6 +383,7 @@ public class StatModel(AppDb db, Visitor visitor, IDataProtectionProvider protec
             headline, sub, value, Me?.Nickname ?? Trim(visitor.DisplayName, 24),
             neutral ? "Where do you land?" : $"Can you beat {value}?",
             $"{Request.Host}/g/{Group.Slug}",
-            ShareTextWithRank ?? ShareText);
+            ShareTextWithRank ?? ShareText,
+            photo?.Url, photo?.X ?? 50, photo?.Y ?? 50);
     }
 }

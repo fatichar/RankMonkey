@@ -130,6 +130,22 @@ public class User
     public bool ShowNameOnPlaceBoards { get; set; }
     /// <summary>Don't let group members invite this person to follow their groups.</summary>
     public bool InvitesOff { get; set; }
+
+    /// <summary>Random, unguessable id of the profile photo; changes with every upload so cached copies never go stale. Null when there is no photo.</summary>
+    public string? PhotoKey { get; set; }
+    /// <summary>The point of the photo (0 to 100, from the left) kept in the middle of the circle. Null means the centre.</summary>
+    public int? PhotoX { get; set; }
+    /// <summary>The point of the photo (0 to 100, from the top) kept in the middle of the circle. Null means the centre.</summary>
+    public int? PhotoY { get; set; }
+}
+
+/// <summary>A signed-in person's profile photo, already shrunk by the browser. Kept apart from <see cref="User"/> so user queries never load the bytes.</summary>
+public class UserPhoto
+{
+    public string UserId { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public byte[] Data { get; set; } = [];
+    public DateTime UpdatedAt { get; set; }
 }
 
 public enum PlaceKind { City, State, Country }
@@ -236,6 +252,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<ValueHistory> ValueHistory => Set<ValueHistory>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserPhoto> UserPhotos => Set<UserPhoto>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceFollow> PlaceFollows => Set<PlaceFollow>();
     public DbSet<PersonValue> PersonValues => Set<PersonValue>();
@@ -289,8 +306,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.CountInPlaceRankings).HasDefaultValue(true);
             e.HasIndex(x => x.HomeCityId);
+            e.HasIndex(x => x.PhotoKey).IsUnique();
             e.HasOne<Place>().WithMany().HasForeignKey(x => x.HomeCityId).OnDelete(DeleteBehavior.SetNull);
         });
+
+        b.Entity<UserPhoto>().HasKey(x => x.UserId);
 
         b.Entity<Place>(e =>
         {

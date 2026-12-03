@@ -292,6 +292,19 @@ p.alert[role=alert]:not(.hot) { box-shadow: var(--hot-glow); border-color: trans
 .avatar.a3 { background: #b79cff; }
 .avatar.a4 { background: #ffd23d; }
 .avatar.a5 { background: #ff8fc7; }
+.avatar-photo { flex: none; display: block; border-radius: 50%; object-fit: cover; background: var(--card); border: 2px solid var(--acc); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.photo-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.photo-upload { display: flex; gap: .6rem; align-items: center; }
+.photo-upload label { cursor: pointer; }
+.photo-editor { display: flex; flex-direction: column; gap: .8rem; }
+.photo-source { display: flex; justify-content: center; padding: .6rem; background: var(--bg); border-radius: 12px; }
+.photo-target { position: relative; max-width: 100%; user-select: none; touch-action: manipulation; border-radius: 8px; }
+.photo-target:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+.photo-target img { display: block; max-width: 100%; max-height: 240px; cursor: crosshair; border-radius: 8px; }
+.photo-marker { position: absolute; width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--acc), 0 0 0 4px rgba(0, 0, 0, .35); transform: translate(-50%, -50%); pointer-events: none; }
+.photo-previews { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
 
 .spread { position: relative; height: 36px; margin: 1.2rem 0 .3rem; border-radius: 99px; background: var(--card); border: 1px solid var(--line); }
 .spread .dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--muted); opacity: .7; }
@@ -457,3 +470,7 @@ table.stats th { color: var(--muted); font-weight: 600; }
 /* Home city picker: the status line only takes space when it says something. */
 [data-locate-status]:empty { display: none; }
 #place-limit[hidden] { display: none; }
+
+.invite-picture { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.invite-picture h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
+.invited .avatar-photo, .invitation .avatar-photo { border-width: 2px; }

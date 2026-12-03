@@ -32,6 +32,43 @@
 
     @if (Model.Account is { } account)
     {
+        <section class="card stack photo-card" id="photo">
+            <h2>Your photo</h2>
+            <p class="muted small">Shown in a circle next to your name on pictures you share and on invitations. Optional.</p>
+            <div class="photo-row">
+                <partial name="_Avatar" model="Model.AvatarHeader" />
+                <form method="post" asp-page-handler="Photo" enctype="multipart/form-data" class="photo-upload" data-photo-upload>
+                    <label class="btn ghost" for="photo-file">@(Model.Photo is null ? "Add a photo" : "Change photo")</label>
+                    <input id="photo-file" class="sr-only" type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
+                    <button class="btn primary" type="submit" data-photo-submit hidden>Upload</button>
+                </form>
+            </div>
+
+            @if (Model.Photo is { } photo)
+            {
+                <form method="post" asp-page-handler="PhotoFocus" class="photo-editor" data-photo-editor>
+                    <p class="muted small" id="photo-help">Tap or click the part of the photo to keep in the middle of the circle. With the photo focused, the arrow keys also work.</p>
+                    <div class="photo-source">
+                        <div class="photo-target" tabindex="0" role="group" aria-label="Photo position" aria-describedby="photo-help">
+                            <img src="@photo.Url" alt="" draggable="false" />
+                            <span class="photo-marker" style="left:@(photo.X)%;top:@(photo.Y)%"></span>
+                        </div>
+                    </div>
+                    <input type="hidden" name="x" value="@photo.X" />
+                    <input type="hidden" name="y" value="@photo.Y" />
+                    <div class="photo-previews">
+                        <partial name="_Avatar" model="Model.AvatarLarge" />
+                        <partial name="_Avatar" model="Model.AvatarSmall" />
+                    </div>
+                    <div class="buttons">
+                        <button class="btn primary" type="submit">Save position</button>
+                        <button class="btn ghost" type="button" data-photo-center>Centre photo</button>
+                        <button class="btn ghost" type="submit" asp-page-handler="RemovePhoto" formnovalidate>Remove photo</button>
+                    </div>
+                </form>
+            }
+        </section>
+
         <form method="post" asp-page-handler="Settings" class="card stack">
             <h2>Where you live</h2>
             <partial name="_HomeCityPicker" model="new HomePicker(Model.Home, Required: false)" />

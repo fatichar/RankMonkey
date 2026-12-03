@@ -15,7 +15,7 @@
         @if (Model.Inviter is not null)
         {
             <div class="card invited">
-                <span class="avatar a@(Avatar.Hue(Model.Inviter.Nickname))" aria-hidden="true">@Avatar.Initials(Model.Inviter.Nickname)</span>
+                <partial name="_Avatar" model="new AvatarView(Model.Inviter.Nickname, Model.InviterPhoto, 40)" />
                 <div><strong>@Model.Inviter.Nickname invited you</strong><div class="muted small">Add yours to see where you stand against them.</div></div>
             </div>
         }
@@ -334,9 +334,10 @@ else
 
     @if (Model.StoryCardJson.Length > 0)
     {
-    <section class="card story" data-card="@Model.StoryCardJson" data-slug="@Model.Group.Slug" data-stat="@stat.Id">
+    <section class="card story" data-picture="story" data-card="@Model.StoryCardJson" data-slug="@Model.Group.Slug" data-stat="@stat.Id"
+             data-file="rankmonkey-@(stat.Id).png" data-share-event="share_status" data-save-event="story_saved">
         <h2>Post it to your status</h2>
-        <p class="muted small">A picture of your rank for WhatsApp status or an Instagram story. It shows your name and number only, nobody else's.</p>
+        <p class="muted small">A picture of your rank for WhatsApp status or an Instagram story. It shows your name, photo and number only, nobody else's.</p>
         <div class="story-preview" hidden>
             <img alt="Your rank picture" width="270" height="480" />
         </div>

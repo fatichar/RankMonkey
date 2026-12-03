@@ -24,12 +24,15 @@ public class GroupModel(AppDb db, Visitor visitor, EventQueue events) : PageMode
     public int AnswersThisWeek { get; private set; }
     public string InviteUrl { get; private set; } = "";
     public string InviteText { get; private set; } = "";
+    /// <summary>What the invite picture draws: the inviter, the group and where they stand in each stat. Empty until they have a number here.</summary>
+    public string InviteCardJson { get; private set; } = "";
 
     public record ChildGroup(int Id, string Slug, string Name, int Members);
     public record Applicant(int Id, string Nickname);
 
     /// <summary>The member whose link brought this visitor here, if they haven't joined yet.</summary>
     public Member? Inviter { get; private set; }
+    public PhotoRef? InviterPhoto { get; private set; }
     public Group? Parent { get; private set; }
     /// <summary>The place this group is limited to, if any.</summary>
     public Place? LimitPlace { get; private set; }
@@ -49,6 +52,7 @@ public class GroupModel(AppDb db, Visitor visitor, EventQueue events) : PageMode
     {
         if (Via is { } via && (via.Length > 12 || !via.All(char.IsAsciiLetterOrDigit))) Via = null;
         if (Me is null && Via is not null) Inviter = Members.FirstOrDefault(m => m.ShareCode == Via);
+        if (Inviter?.UserId is { } inviterUser) InviterPhoto = (await Photos.For(db, [inviterUser])).GetValueOrDefault(inviterUser);
         if (Me is null && !IsAdmin && Group.RequiresJoinApproval)
             JoinPending = await JoinRequests.ForVisitor(db, Group.Id, visitor).AnyAsync();
 
@@ -125,7 +129,38 @@ public class GroupModel(AppDb db, Visitor visitor, EventQueue events) : PageMode
         InviteText = Me is null
             ? $"Join {Group.Name} on RankMonkey. {ActiveStats} stat{(ActiveStats == 1 ? "" : "s")} so far. See where you stand."
             : $"I'm in {Group.Name} on RankMonkey. Join me and see where you stand. {Members.Count} of us so far.";
+        if (Me is not null) await BuildInviteCard();
         return Page();
+    }
+
+    public record InviteRow(string Stat, string? Rank, int Total, string Value);
+
+    public record InviteCard(
+        string Group, string Name, int Members, List<InviteRow> Rows, string Challenge, string Link, string ShareText,
+        string? Photo = null, int PhotoX = 50, int PhotoY = 50);
+
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>The inviter's own numbers in this group, strongest first, so the picture shows them off. Only their own name, photo and numbers go on it.</summary>
+    private async Task BuildInviteCard()
+    {
+        var rows = Sections.SelectMany(s => s.Tiles)
+            .Where(t => t.Mine is not null)
+            .OrderByDescending(t => t.BeatenShare).ThenByDescending(t => t.Answered)
+            .Select(t => new InviteRow(
+                t.Stat.Name,
+                t.Stat.Direction == Direction.Neutral ? null : (t.Mine!.TiedWith > 0 ? "=" : "") + ValueFormat.Ordinal(t.Mine.Rank),
+                t.Mine!.Total,
+                ValueFormat.Display(t.Mine.Value, t.Stat.Kind, t.Stat.Unit)))
+            .Take(30).ToList();
+        if (rows.Count == 0) return;
+
+        var photo = Me!.UserId is { } uid ? (await Photos.For(db, [uid])).GetValueOrDefault(uid) : null;
+        InviteCardJson = System.Text.Json.JsonSerializer.Serialize(new InviteCard(
+            Group.Name, Me.Nickname, Members.Count, rows,
+            "Join me and see where you stand", $"{Request.Host}/g/{Group.Slug}",
+            InviteText + " " + InviteUrl,
+            photo?.Url, photo?.X ?? 50, photo?.Y ?? 50), JsonOptions);
     }
 
     /// <summary>Admin: say this group is part of a bigger one, by pasting the bigger group's link.</summary>

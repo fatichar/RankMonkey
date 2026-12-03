@@ -1,0 +1,9 @@
+@model AvatarView
+@if (Model.Photo is { } photo)
+{
+    <img class="avatar-photo @Model.Class" src="@photo.Url" style="width:@(Model.Size)px;height:@(Model.Size)px;@photo.Style" alt="" loading="lazy" />
+}
+else
+{
+    <span class="avatar a@(Avatar.Hue(Model.Name)) @Model.Class" style="width:@(Model.Size)px;height:@(Model.Size)px;font-size:@(Model.Size * 34 / 100)px" aria-hidden="true">@Avatar.Initials(Model.Name)</span>
+}

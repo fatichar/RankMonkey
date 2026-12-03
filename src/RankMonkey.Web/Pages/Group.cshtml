@@ -21,7 +21,7 @@
 @if (Model.Inviter is not null)
 {
     <div class="card invited">
-        <span class="avatar a@(Avatar.Hue(Model.Inviter.Nickname))" aria-hidden="true">@Avatar.Initials(Model.Inviter.Nickname)</span>
+        <partial name="_Avatar" model="new AvatarView(Model.Inviter.Nickname, Model.InviterPhoto, 40)" />
         <div><strong>@Model.Inviter.Nickname invited you</strong></div>
     </div>
 }
@@ -158,6 +158,22 @@ else
         <button class="btn ghost share-copy" type="button">Copy link</button>
         <button class="btn ghost share-native" type="button" hidden>More</button>
     </div>
+    @if (Model.InviteCardJson.Length > 0)
+    {
+        <div class="invite-picture" data-picture="invite" data-card="@Model.InviteCardJson" data-slug="@Model.Group.Slug"
+             data-file="rankmonkey-invite.png" data-share-event="invite_picture_shared" data-save-event="invite_picture_saved">
+            <h3>Invite with a picture</h3>
+            <p class="muted small">A picture with your photo and where you stand in each stat here, for WhatsApp, a status or a story. Friends see who is inviting them.</p>
+            <div class="story-preview" hidden>
+                <img alt="Your invite picture" width="270" height="480" />
+            </div>
+            <div class="buttons">
+                <button class="btn primary story-make" type="button">Make my invite picture</button>
+                <a class="btn ghost story-save" download="rankmonkey-invite.png" hidden>Save picture</a>
+            </div>
+            <p class="muted small story-hint" hidden></p>
+        </div>
+    }
 </section>
 
 </div>
