@@ -46,9 +46,33 @@
         <span>What are you asking?</span>
         <input name="CustomName" value="@Model.CustomName" maxlength="60" placeholder="Books read this year" autocomplete="off" />
     </label>
+    @{
+        var measure = Model.CustomMeasure ?? Measures.DefaultMeasure;
+        var unit = Model.CustomUnit ?? Measures.DefaultUnit;
+    }
     <label class="field">
-        <span>Unit (optional)</span>
-        <input name="CustomUnit" value="@Model.CustomUnit" maxlength="16" placeholder="books" autocomplete="off" />
+        <span>What does it measure?</span>
+        <select name="CustomMeasure" data-measure>
+            @foreach (var m in Measures.All)
+            {
+                <option value="@m.Key" selected="@(m.Key == measure)">@m.Label</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        <span>Unit</span>
+        @* Grouped by measurement so it still works without JavaScript; site.js shows only the chosen measurement's units. *@
+        <select name="CustomUnit" data-unit>
+            @foreach (var m in Measures.All)
+            {
+                <optgroup label="@m.Label" data-measure="@m.Key">
+                    @foreach (var u in m.Units)
+                    {
+                        <option value="@u.Key" selected="@(m.Key == measure && u.Key == unit)">@u.Label</option>
+                    }
+                </optgroup>
+            }
+        </select>
     </label>
     <label class="field">
         <span>Which way is better?</span>

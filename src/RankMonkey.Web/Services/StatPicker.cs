@@ -7,6 +7,7 @@ public record StatPickerModel(
     IReadOnlyCollection<string> Selected,
     IReadOnlyCollection<string> Existing,
     string? CustomName,
+    string? CustomMeasure,
     string? CustomUnit,
     Direction CustomDirection);
 
@@ -17,6 +18,7 @@ public static class StatPicker
     public static (List<Stat> Stats, string? Error) Build(
         IEnumerable<string> keys,
         string? customName,
+        string? customMeasure,
         string? customUnit,
         Direction customDirection,
         IReadOnlyCollection<string> existingKeys,
@@ -38,11 +40,12 @@ public static class StatPicker
         if (custom.Length > 0)
         {
             if (custom.Length > 60) return ([], "Keep your own stat under 60 characters.");
-            var unit = (customUnit ?? "").Trim();
+            if (Measures.Find(customMeasure ?? Measures.DefaultMeasure, customUnit ?? Measures.DefaultUnit) is not { } unit)
+                return ([], "Pick what your stat measures and its unit from the lists.");
             stats.Add(new Stat
             {
                 Category = MetricLibrary.CustomCategory, Name = custom, Question = custom,
-                Kind = ValueKind.Decimal, Unit = unit.Length > 16 ? unit[..16] : unit,
+                Kind = unit.Kind, Unit = unit.Unit,
                 Direction = Enum.IsDefined(customDirection) ? customDirection : Direction.HigherIsBetter,
                 CreatedAt = now,
             });
