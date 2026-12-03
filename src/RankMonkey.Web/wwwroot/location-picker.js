@@ -18,10 +18,59 @@
   const normalized = (name) => (name || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const aliases = { bangalore: 'Bengaluru', bombay: 'Mumbai', calcutta: 'Kolkata', madras: 'Chennai', gurgaon: 'Gurugram', poona: 'Pune' };
 
+  // Long lists get a search box that narrows the select's options. The select itself stays native,
+  // so posting, validation and the phone's own picker work as before.
+  const SEARCH_MIN = 12;
+  const lists = new WeakMap();
+
+  function render(select) {
+    const { items, placeholder, search } = lists.get(select);
+    const query = normalized(search?.value);
+    const current = select.value;
+    const shown = query ? items.filter((i) => normalized(i.label).includes(query) || i.value === current) : items;
+    select.replaceChildren(...(placeholder === null ? [] : [new Option(placeholder, '')]));
+    for (const { value, label } of shown) select.add(new Option(label, value, false, value === current));
+    return shown;
+  }
+
+  function searchable(select, items, placeholder) {
+    let entry = lists.get(select);
+    if (!entry) {
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'location-search';
+      search.autocomplete = 'off';
+      search.enterKeyHint = 'done';
+      const label = select.closest('label')?.querySelector('span')?.textContent.replace(/\s*\(optional\)$/, '') || '';
+      search.placeholder = `Search ${label.toLowerCase()}`;
+      search.setAttribute('aria-label', `Search ${label.toLowerCase()}`);
+      // The label now wraps two controls; keep the select's own name for screen readers.
+      if (label) select.setAttribute('aria-label', label);
+      select.before(search);
+      search.addEventListener('input', () => {
+        const shown = render(select).filter((i) => normalized(i.label).includes(normalized(search.value)));
+        // One match left: choose it so the next list can load.
+        if (search.value && shown.length === 1 && select.value !== shown[0].value) {
+          select.value = shown[0].value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      search.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+      entry = { search };
+      lists.set(select, entry);
+    }
+    entry.items = items;
+    entry.placeholder = placeholder;
+    entry.search.value = '';
+    entry.search.hidden = items.length < SEARCH_MIN;
+  }
+
   function fill(select, items, placeholder, selected) {
-    select.replaceChildren(new Option(placeholder, ''));
+    searchable(select, items, placeholder);
+    select.replaceChildren(...(placeholder === null ? [] : [new Option(placeholder, '')]));
     for (const { value, label } of items) select.add(new Option(label, value, false, value === selected));
     select.disabled = items.length === 0;
+    lists.get(select).search.disabled = select.disabled;
   }
 
   async function locate() {
@@ -83,6 +132,12 @@
       return { found: !!match };
     }
 
+    // Countries come from the server-rendered options; register them for searching.
+    const countries = [...country.options].map((o) => ({ value: o.value, label: o.text }));
+    const chosenCountry = country.value;
+    fill(country, countries, null, chosenCountry);
+    country.value = chosenCountry;
+
     country.addEventListener('change', () => loadStates());
     state.addEventListener('change', () => loadCities());
 
@@ -93,6 +148,8 @@
         status.textContent = 'Finding your location…';
         try {
           const found = await locate();
+          lists.get(country).search.value = '';
+          render(country);
           if ([...country.options].some((o) => o.value === found.countryCode)) country.value = found.countryCode;
           else throw new Error('Couldn’t match your country. Choose below.');
           await loadStates();
