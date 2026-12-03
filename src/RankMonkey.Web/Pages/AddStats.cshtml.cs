@@ -12,6 +12,7 @@ public class AddStatsModel(AppDb db, Visitor visitor) : PageModel
 {
     [BindProperty] public List<string> Keys { get; set; } = [];
     [BindProperty] public string? CustomName { get; set; }
+    [BindProperty] public string? CustomMeasure { get; set; }
     [BindProperty] public string? CustomUnit { get; set; }
     [BindProperty] public Direction CustomDirection { get; set; }
 
@@ -20,7 +21,7 @@ public class AddStatsModel(AppDb db, Visitor visitor) : PageModel
     private List<Stat> Active => Group.Stats.Where(s => s.ArchivedAt == null).ToList();
 
     public StatPickerModel Picker =>
-        new(Keys, Active.Where(s => s.LibraryKey != null).Select(s => s.LibraryKey!).ToHashSet(), CustomName, CustomUnit, CustomDirection);
+        new(Keys, Active.Where(s => s.LibraryKey != null).Select(s => s.LibraryKey!).ToHashSet(), CustomName, CustomMeasure, CustomUnit, CustomDirection);
 
     public async Task<IActionResult> OnGet(string slug) => await Load(slug) ?? Page();
 
@@ -31,7 +32,7 @@ public class AddStatsModel(AppDb db, Visitor visitor) : PageModel
         var active = Active;
         var now = DateTime.UtcNow;
         var (stats, error) = StatPicker.Build(
-            Keys, CustomName, CustomUnit, CustomDirection,
+            Keys, CustomName, CustomMeasure, CustomUnit, CustomDirection,
             active.Where(s => s.LibraryKey != null).Select(s => s.LibraryKey!).ToHashSet(),
             active.Count,
             Group.Stats.Count == 0 ? 0 : Group.Stats.Max(s => s.Position) + 1,

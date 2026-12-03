@@ -14,6 +14,7 @@ public class NewModel(AppDb db, Visitor visitor, LocationData locations) : PageM
     [BindProperty] public string? Name { get; set; }
     [BindProperty] public List<string> Keys { get; set; } = [];
     [BindProperty] public string? CustomName { get; set; }
+    [BindProperty] public string? CustomMeasure { get; set; }
     [BindProperty] public string? CustomUnit { get; set; }
     [BindProperty] public Direction CustomDirection { get; set; }
     /// <summary>List the new group on the Discover page.</summary>
@@ -28,7 +29,7 @@ public class NewModel(AppDb db, Visitor visitor, LocationData locations) : PageM
     public string? SourceName { get; private set; }
     public string? Error { get; private set; }
 
-    public StatPickerModel Picker => new(Keys, [], CustomName, CustomUnit, CustomDirection);
+    public StatPickerModel Picker => new(Keys, [], CustomName, CustomMeasure, CustomUnit, CustomDirection);
 
     public async Task OnGet()
     {
@@ -58,7 +59,7 @@ public class NewModel(AppDb db, Visitor visitor, LocationData locations) : PageM
         }
 
         var now = DateTime.UtcNow;
-        var (stats, error) = StatPicker.Build(Keys, CustomName, CustomUnit, CustomDirection, [], 0, 0, now);
+        var (stats, error) = StatPicker.Build(Keys, CustomName, CustomMeasure, CustomUnit, CustomDirection, [], 0, 0, now);
         if (error is not null)
         {
             Error = error;

@@ -52,6 +52,24 @@
     show();
   });
 
+  // Custom stat: list only the units of the chosen measurement. Options are rebuilt rather than hidden,
+  // because phones ignore hidden options in their pickers.
+  document.querySelectorAll('select[data-measure]').forEach(function (measure) {
+    var unit = measure.closest('details, form').querySelector('select[data-unit]');
+    if (!unit) return;
+    var groups = Array.prototype.map.call(unit.querySelectorAll('optgroup'), function (g) {
+      return { key: g.dataset.measure, options: Array.prototype.slice.call(g.children) };
+    });
+    function show() {
+      var group = groups.find(function (g) { return g.key === measure.value; }) || groups[0];
+      var keep = group.options.some(function (o) { return o.value === unit.value; }) ? unit.value : group.options[0].value;
+      unit.replaceChildren.apply(unit, group.options);
+      unit.value = keep;
+    }
+    measure.addEventListener('change', show);
+    show();
+  });
+
   // Stat picker: stay within the group's limit, and "Add all" per category.
   document.querySelectorAll('fieldset.picker').forEach(function (picker) {
     var max = parseInt(picker.dataset.max, 10);
