@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using RankMonkey.Web.Data;
+using RankMonkey.Web.Domain;
 using RankMonkey.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -97,6 +98,12 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     db.Database.Migrate();
+
+    // Custom stats from before units were picked from a list may still carry a typed unit.
+    var typedUnits = db.Stats.Where(s => s.LibraryKey == null && s.ArchivedAt == null)
+        .Select(s => s.Unit).Distinct().AsEnumerable().Where(u => !Measures.IsCatalogUnit(u)).ToList();
+    if (typedUnits.Count > 0)
+        app.Logger.LogInformation("Custom stats with units outside the catalog: {Units}", string.Join(", ", typedUnits));
 
     // dotnet run -- --seed : replace all groups with sample data (Development only).
     if (args.Contains("--seed"))

@@ -33,6 +33,12 @@ public static class Measures
             new("distance:km", "kilometres", ValueKind.Decimal, "km"),
             new("distance:mi", "miles", ValueKind.Decimal, "mi"),
         ]),
+        new("length", "Length", [
+            new("length:cm", "centimetres", ValueKind.Decimal, "cm"),
+            new("length:m", "metres", ValueKind.Decimal, "m"),
+            new("length:in", "inches", ValueKind.Decimal, "in"),
+            new("length:ft", "feet", ValueKind.Decimal, "ft"),
+        ]),
         new("weight", "Weight", [
             new("weight:kg", "kilograms", ValueKind.Decimal, "kg"),
             new("weight:lb", "pounds", ValueKind.Decimal, "lb"),
@@ -46,6 +52,9 @@ public static class Measures
 
     public const string DefaultMeasure = "count";
     public const string DefaultUnit = "count";
+
+    /// <summary>Whether a stored stat's unit is one of the catalog's, so it needs no attention.</summary>
+    public static bool IsCatalogUnit(string unit) => All.Any(m => m.Units.Any(u => u.Unit == unit));
 
     /// <summary>The unit, only if it belongs to the measure.</summary>
     public static UnitDef? Find(string? measureKey, string? unitKey) =>
